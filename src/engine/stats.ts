@@ -58,6 +58,7 @@ export interface PlayerStat {
   satOut: number
   longestStreak: number
   playMs: number // total time spent on court
+  h2h?: number // set on a level pair: +1 won the head-to-head, -1 lost it, 0 no edge
 }
 
 /**
@@ -82,18 +83,19 @@ export function standings(s: Session): PlayerStat[] {
       status: a.status === 'active' || b.status === 'active' ? 'active' : a.status,
     })
   }
-  return rankRows(out)
+  const teamIds = new Map(s.teams.map((t) => [t.id, [...t.playerIds] as string[]]))
+  return withHeadToHead(rankRows(out), s, (r) => teamIds.get(r.id) ?? [r.id])
 }
 
 /**
  * What a player's place is decided by, best first: a smoothed win rate (so a lucky 1-0 does not outrank a solid 5-1; anyone
  * with no decided game ranks below everyone who has one), then points difference, then wins. Two players with the same three
- * numbers are TIED. This one rule both orders the list and decides ties, so the table, the podium and the share pictures
+ * numbers are TIED, unless exactly two of them are level and one beat the other head-to-head (see withHeadToHead). This one rule both orders the list and decides ties, so the table, the podium and the share pictures
  * cannot disagree about who is level.
  */
-function rankKey(x: PlayerStat): [number, number, number] {
+function rankKey(x: PlayerStat): [number, number, number, number] {
   const rate = x.wins + x.losses === 0 ? -1 : (x.wins + 1) / (x.wins + x.losses + 2)
-  return [rate, x.diff, x.wins]
+  return [rate, x.diff, x.wins, x.h2h ?? 0]
 }
 const sameRank = (x: PlayerStat, y: PlayerStat) => rankKey(x).every((v, i) => Math.abs(v - rankKey(y)[i]) < 1e-9)
 
@@ -104,6 +106,43 @@ function rankRows(rows: PlayerStat[]): PlayerStat[] {
     for (let i = 0; i < kx.length; i++) if (Math.abs(ky[i] - kx[i]) > 1e-9) return ky[i] - kx[i]
     return y.played - x.played || x.name.localeCompare(y.name)
   })
+}
+
+/**
+ * Head-to-head edge between two players (or two fixed teams): +1 if the first side won more of the decided games in which they
+ * were on OPPOSITE sides, -1 if it won fewer, 0 if level or never opposed. Partners never count.
+ */
+function headToHead(s: Session, a: string[], b: string[]): number {
+  let wa = 0, wb = 0
+  for (const m of s.matches) {
+    if (m.winner === null) continue
+    const side = (ids: string[]) => (m.a.some((id) => ids.includes(id)) ? 'a' : m.b.some((id) => ids.includes(id)) ? 'b' : null)
+    const sa = side(a), sb = side(b)
+    if (!sa || !sb || sa === sb) continue
+    if (m.winner === sa) wa++
+    else wb++
+  }
+  return Math.sign(wa - wb)
+}
+
+/**
+ * Head-to-head only splits a tie between EXACTLY two rows. With three or more level, a head-to-head can run in a circle
+ * (A beat B, B beat C, C beat A), so they stay tied. Groups are found on the first three keys only, then each pair gets +1 / -1.
+ */
+function withHeadToHead(sorted: PlayerStat[], s: Session, idsOf: (r: PlayerStat) => string[]): PlayerStat[] {
+  const out = sorted.map((r) => ({ ...r, h2h: 0 }))
+  let i = 0
+  while (i < out.length) {
+    let j = i + 1
+    while (j < out.length && sameRank(out[i], out[j])) j++
+    if (j - i === 2) {
+      const d = headToHead(s, idsOf(out[i]), idsOf(out[j - 1]))
+      out[i].h2h = d
+      out[j - 1].h2h = -d
+    }
+    i = j
+  }
+  return rankRows(out)
 }
 
 /**
@@ -139,10 +178,13 @@ export function ordinal(n: number): string {
 export function tieNote(rows: PlayerStat[]): string | null {
   const places = placesOf(rows.filter((r) => r.wins + r.losses > 0))
   const shared = [...new Set(places.filter((p) => places.filter((q) => q === p).length > 1))].sort((x, y) => x - y)
-  if (!shared.length) return null
+  const h2h = rows.some((r) => (r.h2h ?? 0) !== 0)
+  const line = 'Level players are separated by their head-to-head result when they played each other.'
+  if (!shared.length) return h2h ? line : null
   const shown = shared.slice(0, 3).map(ordinal)
   const who = shared.length > 3 ? shown.join(', ') + ' and more' : shown.length === 1 ? shown[0] : shown.slice(0, -1).join(', ') + ' and ' + shown[shown.length - 1]
-  return `Players with the same record share a place (tied for ${who}), so the places right after are skipped.`
+  const base = `Players with the same record share a place (tied for ${who}), so the places right after are skipped.`
+  return h2h ? `${base} ${line}` : base
 }
 
 /**
@@ -204,7 +246,7 @@ export function playerStandings(s: Session): PlayerStat[] {
     const decided = st.wins + st.losses
     st.winPct = decided ? st.wins / decided : 0
   }
-  return rankRows([...stats.values()])
+  return withHeadToHead(rankRows([...stats.values()]), s, (r) => [r.id])
 }
 
 export interface Duo {

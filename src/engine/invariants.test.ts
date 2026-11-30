@@ -73,7 +73,11 @@ function check(s: Session, where: string) {
     if (i === 0) return
     const q = st[i - 1]
     const level = r.wins === q.wins && r.losses === q.losses && r.diff === q.diff
-    if (level) expect(places[i], `${where}: ${q.name} and ${r.name} have the same record but different places`).toBe(places[i - 1])
+    // the one exception: exactly two level players split by a decided head-to-head. Then their h2h values are opposite (+1 / -1) and
+    // they must not share a place. Any other level pair must share one.
+    const split = level && (r.h2h ?? 0) !== 0 && (q.h2h ?? 0) === -(r.h2h ?? 0)
+    if (split) expect(places[i], `${where}: ${q.name} and ${r.name} split by head-to-head but share a place`).toBeGreaterThan(places[i - 1])
+    else if (level) expect(places[i], `${where}: ${q.name} and ${r.name} have the same record but different places`).toBe(places[i - 1])
     else expect(places[i], `${where}: ${q.name} and ${r.name} have different records but the same place`).toBeGreaterThan(places[i - 1])
   })
   // the podium holds exactly the people in the top three places who have a win: nobody is left off, nobody extra is on

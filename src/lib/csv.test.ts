@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { cell, resultsCsv } from './csv'
 import { createSession, finishMatch } from '../engine/session'
+import { standings } from '../engine/stats'
+import { placeLabels } from '../components/Standings'
 
 describe('csv cell', () => {
   it('leaves plain text alone', () => {
@@ -60,5 +62,29 @@ describe('results csv', () => {
     const lines = resultsCsv(s).split('\r\n')
     expect(lines.some((l) => /(^|,)=cmd/.test(l))).toBe(false)
     expect(resultsCsv(s)).toContain("'=cmd|calc")
+  })
+})
+
+describe('csv rank matches the results page', () => {
+  it('uses the same places and T marks as the standings table, and leaves people who never played blank', () => {
+    const names = Array.from({ length: 6 }, (_, i) => ({ name: `P${i + 1}` }))
+    for (let seed = 1; seed <= 25; seed++) {
+      let s = createSession('t', { courts: 1 }, names)
+      for (let i = 0; i < 2 + (seed % 7); i++) {
+        const c = s.courts.find((x) => x.match); if (!c) break
+        s = finishMatch(s, c.id, { winner: (i * seed) % 3 ? 'a' : 'b', scoreA: null, scoreB: null })
+      }
+      const rows = standings(s), labels = placeLabels(rows)
+      const lines = resultsCsv(s).split('\r\n')
+      const at = lines.indexOf('Standings')
+      const body = lines.slice(at + 2, at + 2 + rows.length)
+      body.forEach((line, i) => {
+        const rank = line.split(',')[0]
+        // the table shows a medal on the podium; the CSV shows the number, with the T in front (T1, T6)
+        const n = labels[i].replace(/🥇/, '1').replace(/🥈/, '2').replace(/🥉/, '3')
+        const want = labels[i] === '–' ? '' : /T/.test(n) ? 'T' + n.replace('T', '') : n
+        expect(rank, `seed ${seed} row ${i} (${rows[i].name})`).toBe(want)
+      })
+    }
   })
 })

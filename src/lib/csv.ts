@@ -1,5 +1,5 @@
 import type { Session } from '../engine/types'
-import { nameOf, standings } from '../engine/stats'
+import { nameOf, placesOf, standings, tieSizes } from '../engine/stats'
 
 /**
  * One CSV cell. Quotes are doubled and the cell is wrapped when it holds a comma, quote or line break. A cell that
@@ -26,9 +26,13 @@ export function resultsCsv(s: Session): string {
   out.push('')
   out.push(row(['Standings']))
   out.push(row(['Rank', teams ? 'Team' : 'Player', 'Wins', 'Losses', 'Win %', 'Points for', 'Points against', 'Difference', 'Games', 'Minutes on court']))
-  standings(s).forEach((r, i) => {
+  const ranked = standings(s)
+  const places = placesOf(ranked), sizes = tieSizes(ranked)
+  ranked.forEach((r, i) => {
     const decided = r.wins + r.losses
-    out.push(row([i + 1, r.name, r.wins, r.losses, decided ? Math.round(r.winPct * 100) : '', r.pf || '', r.pa || '', r.pf + r.pa ? r.diff : '', r.played, mins(r.playMs)]))
+    // the same place as the results page (players with the same record share it); a tied place carries a T, and someone who has not played has none
+    const rank = decided === 0 ? '' : `${sizes[i] > 1 ? 'T' : ''}${places[i]}`
+    out.push(row([rank, r.name, r.wins, r.losses, decided ? Math.round(r.winPct * 100) : '', r.pf || '', r.pa || '', r.pf + r.pa ? r.diff : '', r.played, mins(r.playMs)]))
   })
   out.push('')
   out.push(row(['Games']))
