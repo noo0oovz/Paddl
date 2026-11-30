@@ -1,18 +1,10 @@
 import type { Format, Mode, Player, Session } from './types'
-import { countMatches, gamesOf, pairKey, type Counts } from './stats'
+import { countMatches, gamesOf, medianGames, pairKey, type Counts } from './stats'
+import { hash, isShuffly, lastPartners, seedOf, type SplitContext, type Unit } from './matchingShared'
+import { fairParticipationGap, fairSplitCost } from './fairPlay'
+import { skillGroupPenalty, skillSplitCost } from './skillBalanced'
 
-/** A schedulable unit: one player, or a fixed team. */
-export interface Unit {
-  ids: string[]
-  games: number
-  /** Games just played back to back, up to the session's limit (0 when the rule is off). */
-  run: number
-  last: number
-  level: number
-  key: string
-  pri: number // -1 = play next, 0 = normal, 1 = sent to back
-  pAt: number
-}
+export type { Unit } from './matchingShared'
 
 function priOf(ps: Player[]): { pri: number; pAt: number } {
   const pri = ps.some((p) => p.prio === 'front') ? -1 : ps.some((p) => p.prio === 'back') ? 1 : 0
@@ -47,15 +39,6 @@ export function busyIds(s: Session): Set<string> {
   return set
 }
 
-function hash(str: string): number {
-  let x = 2166136261
-  for (let i = 0; i < str.length; i++) {
-    x ^= str.charCodeAt(i)
-    x = Math.imul(x, 16777619)
-  }
-  return ((x >>> 0) % 1000) / 1000
-}
-
 /** For each player: how many of the most recent finished games they played in a row (looking back at most `limit`). */
 function runsOf(s: Session, limit: number): Map<string, number> {
   const out = new Map<string, number>()
@@ -74,9 +57,19 @@ function runsOf(s: Session, limit: number): Map<string, number> {
   return out
 }
 
+/** Games per game-slot a player has been active for: lower means they have played less for the time they have been here. */
+function participationRate(s: Session, p: Player, counts: Counts): number {
+  const slots = s.matches.filter((m) => p.intervals.some(([from, to]) => m.seq > from && (to === null || m.seq <= to))).length
+  return slots === 0 ? 0 : gamesOf(p, counts) / slots
+}
+
 export function availableUnits(s: Session, exclude: Set<string>, counts: Counts): Unit[] {
   const limit = s.config.maxInRow ?? 0
   const runs = runsOf(s, limit)
+  // Skill ratings are handed to the queue ONLY in Skill balanced. Every other mode gets level 0 here, so a strategy outside
+  // skillBalanced.ts has no rating to read, even by accident.
+  const rated = s.config.mode === 'skill'
+  const median = medianGames(s, counts)
   const ok = (p: Player | undefined): p is Player => !!p && p.status === 'active' && !exclude.has(p.id)
   const byId = new Map(s.players.map((p) => [p.id, p]))
   if (s.config.format === 'teams') {
@@ -88,9 +81,11 @@ export function availableUnits(s: Session, exclude: Set<string>, counts: Counts)
       out.push({
         ids: [...t.playerIds],
         games: Math.max(...live.map((p) => gamesOf(p, counts))),
+        debt: median - Math.max(...live.map((p) => gamesOf(p, counts))),
+        rate: Math.max(...live.map((p) => participationRate(s, p, counts))),
         run: Math.min(...live.map((p) => runs.get(p.id) ?? 0)),
         last: Math.max(...live.map((p) => p.lastPlayed)),
-        level: live[0].level + live[1].level,
+        level: rated ? live[0].level + live[1].level : 0,
         key: t.id,
         ...priOf(live),
       })
@@ -99,7 +94,7 @@ export function availableUnits(s: Session, exclude: Set<string>, counts: Counts)
   }
   return s.players
     .filter((p) => ok(p))
-    .map((p) => ({ ids: [p.id], games: gamesOf(p, counts), run: runs.get(p.id) ?? 0, last: p.lastPlayed, level: p.level, key: p.id, ...priOf([p]) }))
+    .map((p) => ({ ids: [p.id], games: gamesOf(p, counts), debt: median - gamesOf(p, counts), rate: participationRate(s, p, counts), run: runs.get(p.id) ?? 0, last: p.lastPlayed, level: rated ? p.level : 0, key: p.id, ...priOf([p]) }))
 }
 
 /**
@@ -125,7 +120,7 @@ export function sortUnits(s: Session, units: Unit[], mode: Mode): Unit[] {
       (x.pri !== 0 ? x.pAt - y.pAt : 0) ||
       (mode === 'winners'
         ? x.last - y.last || x.games - y.games || tie(x, y)
-        : x.games - y.games || capGap(s, x, y) || x.last - y.last || tie(x, y)),
+        : y.debt - x.debt || capGap(s, x, y) || (mode === 'fair' ? fairParticipationGap(x, y) : x.last - y.last) || tie(x, y)),
   )
 }
 
@@ -147,55 +142,14 @@ function combos<T>(arr: T[], k: number): T[][] {
   return out
 }
 
-const WEIGHTS: Record<Mode, { partner: number; opp: number; skill: number; square: boolean }> = {
-  fair: { partner: 10, opp: 3, skill: 0, square: false },
-  winners: { partner: 10, opp: 3, skill: 0, square: false },
-  skill: { partner: 4, opp: 1, skill: 25, square: false },
-  robin: { partner: 10, opp: 8, skill: 0, square: true },
-  mystery: { partner: 8, opp: 2, skill: 0, square: false },
+/** What a strategy may know about the draw: the mode and seeds, and who last partnered whom. Never a player. */
+function contextOf(s: Session): SplitContext {
+  return { mode: s.config.mode, seed: seedOf(s), remix: s.remix ?? 0, shuffly: isShuffly(s), prevPartner: lastPartners(s) }
 }
 
-/** Randomised, wider-pool drawing: used after a host remix and for Mystery mix. */
-/** Seed for choices that should stay the same between games: only Mystery mix wants a fresh draw every game. */
-function seedOf(s: Session): number {
-  return s.config.mode === 'mystery' ? Math.floor(s.seq) : 0
-}
-
-function shuffly(s: Session): boolean {
-  return !!s.fresh || s.config.mode === 'mystery'
-}
-
-function splitCost(s: Session, counts: Counts, A: Unit[], B: Unit[]): number {
-  const w = WEIGHTS[s.config.mode]
-  const pen = (c: number) => (w.square ? c * c : c)
-  let cost = 0
-  if (s.config.format === 'doubles') {
-    cost += w.partner * pen(counts.partner.get(pairKey(A[0].ids[0], A[1].ids[0])) ?? 0)
-    cost += w.partner * pen(counts.partner.get(pairKey(B[0].ids[0], B[1].ids[0])) ?? 0)
-  }
-  const aIds = A.flatMap((u) => u.ids)
-  const bIds = B.flatMap((u) => u.ids)
-  for (const x of aIds) for (const y of bIds) cost += w.opp * pen(counts.opp.get(pairKey(x, y)) ?? 0)
-  if (w.skill) {
-    const la = A.reduce((n, u) => n + u.level, 0)
-    const lb = B.reduce((n, u) => n + u.level, 0)
-    cost += w.skill * Math.abs(la - lb)
-  }
-  // Tiny deterministic jitter so equal options do not always pick the sign-up order.
-  // After a host remix the jitter is strong enough to break out of the "best" (repeating) split.
-  cost += hash(aIds.join() + '/' + bIds.join() + ':' + seedOf(s) + ':' + (s.remix ?? 0)) * (shuffly(s) ? 5 : 0.4)
-  return cost
-}
-
-/**
- * Skill mode only: how far apart the strongest and weakest player in this group are. Added to the cost of a group so
- * that, among players who are equally owed a game, similar levels end up together. It never excludes anyone (fairness
- * on games played is decided first), so a game can always be formed and nobody sits idle waiting for a perfect match.
- */
-function spreadPenalty(s: Session, set: Unit[]): number {
-  if (s.config.mode !== 'skill' || set.length < 2) return 0
-  const per = set.map((u) => u.level / u.ids.length) // a fixed team's level is the average of the pair
-  return (Math.max(...per) - Math.min(...per)) * 12
+/** Skill balanced balances ratings; every other mode uses Fair Play, which never sees a rating. */
+function splitCost(s: Session, counts: Counts, A: Unit[], B: Unit[], ctx: SplitContext, withRepeat: boolean): number {
+  return s.config.mode === 'skill' ? skillSplitCost(counts, A, B, s.config.format, ctx) : fairSplitCost(counts, A, B, s.config.format, ctx, withRepeat)
 }
 
 function splitsOf<T>(set: T[], format: Format): [T[], T[]][] {
@@ -214,6 +168,7 @@ export function proposeMatch(s: Session, exclude: Set<string>, counts = countMat
   const need = unitsNeeded(s.config.format)
   const units = sortUnits(s, availableUnits(s, exclude, counts), s.config.mode)
   if (units.length < need) return null
+  const ctx = contextOf(s)
 
   // The host asked for a redraw and was shown a match. Use exactly that, as long as every player in it is still free.
   // (Drawing again later, once the finishers are back in the pool, picked a different match and let people with more
@@ -238,12 +193,13 @@ export function proposeMatch(s: Session, exclude: Set<string>, counts = countMat
   } else if (s.config.mode === 'winners' || normal.length < r) {
     candidates = [[...front, ...[...normal, ...back].slice(0, r)]]
   } else {
-    // Everyone with fewer games than the cut-off is guaranteed a spot; the rest is chosen among ties.
-    const cutoff = normal[r - 1].games
-    const must = normal.filter((u) => u.games < cutoff)
+    // Everyone owed more than the cut-off (a higher fairness debt) is guaranteed a spot; the rest is chosen among those equally owed.
+    // Debt is the median minus games, the same for everyone in one draw, so this is the same line as ordering by games.
+    const cutoff = normal[r - 1].debt
+    const must = normal.filter((u) => u.debt > cutoff)
     const needed = r - must.length
-    let tied = normal.filter((u) => u.games >= cutoff && (shuffly(s) ? u.games <= cutoff + 1 : u.games === cutoff))
-    if (!shuffly(s)) {
+    let tied = normal.filter((u) => u.debt <= cutoff && (isShuffly(s) ? u.debt >= cutoff - 1 : u.debt === cutoff))
+    if (!isShuffly(s)) {
       // Waiting longer beats variety. Among players on the same number of games, only those who have waited at least
       // as long as the last person who would get in are eligible, so someone who has just come off court can never
       // be picked ahead of someone who was already waiting (that is what made the "on deck" match change).
@@ -258,20 +214,33 @@ export function proposeMatch(s: Session, exclude: Set<string>, counts = countMat
       }
     }
     tied = tied.slice(0, 9)
-    rankOf = (u) => (shuffly(s) ? 0 : tied.indexOf(u))
+    rankOf = (u) => (isShuffly(s) ? 0 : tied.indexOf(u))
     candidates = combos(tied, needed).map((c) => [...front, ...must, ...c])
   }
 
-  let best: { cost: number; a: Unit[]; b: Unit[] } | null = null
-  for (const set of candidates) {
-    const rank = set.reduce((n, u) => n + Math.max(0, rankOf(u)), 0) + spreadPenalty(s, set)
+  // Step 1 chooses WHO plays; step 2 chooses how to split them. In Fair Play these never mix: a wish to avoid a repeated partner
+  // is applied only inside the four already chosen, so it can never push a player who is owed a game out of the match.
+  // (Skill balanced scores the group and the split together, as before.)
+  const split = (set: Unit[], withRepeat: boolean) => {
+    let top: { cost: number; a: Unit[]; b: Unit[] } | null = null
     for (const [A, B] of splitsOf(set, s.config.format)) {
-      const cost = rank + splitCost(s, counts, A, B)
-      if (!best || cost < best.cost) best = { cost, a: A, b: B }
+      const cost = splitCost(s, counts, A, B, ctx, withRepeat)
+      if (!top || cost < top.cost) top = { cost, a: A, b: B }
     }
+    return top
   }
-  if (!best) return null
-  return { a: best.a.flatMap((u) => u.ids), b: best.b.flatMap((u) => u.ids) }
+  let chosen: Unit[] | null = null
+  let bestGroup = Infinity
+  for (const set of candidates) {
+    const rank = set.reduce((n, u) => n + Math.max(0, rankOf(u)), 0) + (s.config.mode === 'skill' ? skillGroupPenalty(set) : 0)
+    const sp = split(set, s.config.mode === 'skill')
+    if (!sp) continue
+    if (rank + sp.cost < bestGroup) { bestGroup = rank + sp.cost; chosen = set }
+  }
+  if (!chosen) return null
+  const final = split(chosen, true)
+  if (!final) return null
+  return { a: final.a.flatMap((u) => u.ids), b: final.b.flatMap((u) => u.ids) }
 }
 
 /** Winners stay: the next challengers (one team) for a holding side. */
@@ -284,7 +253,7 @@ export function proposeChallengers(s: Session, exclude: Set<string>, counts = co
   let best = pool[0]
   let bestN = Infinity
   for (const u of pool) {
-    const n = (counts.partner.get(pairKey(first.ids[0], u.ids[0])) ?? 0) + (shuffly(s) ? hash(u.key + ':' + (s.remix ?? 0) + ':' + seedOf(s)) * 3 : 0)
+    const n = (counts.partner.get(pairKey(first.ids[0], u.ids[0])) ?? 0) + (isShuffly(s) ? hash(u.key + ':' + (s.remix ?? 0) + ':' + seedOf(s)) * 3 : 0)
     if (n < bestN) { bestN = n; best = u }
   }
   return [first.ids[0], best.ids[0]]
