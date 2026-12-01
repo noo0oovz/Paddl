@@ -64,3 +64,21 @@ describe('holdStep', () => {
     expect(play(1000, 1100).last.status).toBe('done')
   })
 })
+
+import { WIN_HOLD_MS, UNLOCK_HOLD_MS } from './util'
+
+describe('the real win hold (WIN_HOLD_MS)', () => {
+  it('is one second: long enough that a brush does not count, short enough not to feel slow', () => {
+    expect(WIN_HOLD_MS).toBe(1000)
+  })
+  it('is never shorter than the unlock hold (a result matters more than the lock)', () => {
+    expect(WIN_HOLD_MS).toBeGreaterThanOrEqual(UNLOCK_HOLD_MS)
+  })
+  it('does not finish early and finishes on time, at the real length', () => {
+    for (const release of [50, 150, 300, 600, 900, WIN_HOLD_MS - 20]) expect(play(WIN_HOLD_MS, release).last.status, `${release} ms`).toBe('holding')
+    const full = play(WIN_HOLD_MS, WIN_HOLD_MS * 2)
+    expect(full.last.status).toBe('done')
+    expect(full.at).toBeGreaterThanOrEqual(WIN_HOLD_MS)
+    expect(full.at).toBeLessThan(WIN_HOLD_MS + 32)
+  })
+})

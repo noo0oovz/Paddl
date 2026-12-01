@@ -190,7 +190,7 @@ export default function Board({ s, onClose }: { s: Session; onClose: () => void 
         </div>
 
         {s.courts.some((c) => c.match) && !display && (
-          <p className={`mb-3 text-sm font-semibold ${locked ? 'text-amber-300' : 'text-slate-300'}`}>{locked ? '🔒 Locked: touching a team does nothing. Press and hold the lock button to unlock.' : '👆 Press and hold the winning team for 1.5 seconds to record the result and start the next match.'}</p>
+          <p className={`mb-3 text-sm font-semibold ${locked ? 'text-amber-300' : 'text-slate-300'}`}>{locked ? '🔒 Locked: touching a team does nothing. Press and hold the lock button to unlock.' : '👆 Press and hold the winning team for 1 second to record the result and start the next match.'}</p>
         )}
 
         <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
