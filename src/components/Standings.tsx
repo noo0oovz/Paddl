@@ -63,7 +63,7 @@ export default function Standings({ s }: { s: Session }) {
                 {scored ? (
                   <td className={`px-2 py-2.5 text-right tabular-nums ${r.diff > 0 ? 'text-brand' : r.diff < 0 ? 'text-red-600' : ''}`}>{r.pf + r.pa ? (r.diff > 0 ? `+${r.diff}` : r.diff) : '–'}</td>
                 ) : (
-                  <td className="px-1.5 sm:px-2 py-2.5 text-right whitespace-nowrap">{(badges.get(r.name) ?? []).map((a) => <span key={a.id} title={a.title} aria-label={a.title} className="ml-0.5">{a.emoji}</span>)}</td>
+                  <td className="max-w-[5.5rem] px-1.5 sm:px-2 py-2.5 text-right leading-tight sm:max-w-none sm:whitespace-nowrap">{(badges.get(r.name) ?? []).map((a) => <span key={a.id} title={a.title} aria-label={a.title} className="ml-0.5">{a.emoji}</span>)}</td>
                 )}
                 <td className="px-2 sm:px-3 py-2.5 text-right tabular-nums">{r.played}</td>
               </tr>

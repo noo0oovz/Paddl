@@ -138,7 +138,7 @@ export function StandingsSection({ s }: { s: Session }) {
                     {r.pf + r.pa ? (r.diff > 0 ? `+${r.diff}` : r.diff) : '–'}
                   </td>
                 ) : (
-                  <td className="px-2 py-2.5 text-right whitespace-nowrap sm:px-4">{(badges.get(r.name) ?? []).map((a) => <span key={a.id} title={a.title} aria-label={a.title} className="ml-0.5">{a.emoji}</span>)}</td>
+                  <td className="max-w-[5.5rem] px-2 py-2.5 text-right leading-tight sm:max-w-none sm:px-4 sm:whitespace-nowrap">{(badges.get(r.name) ?? []).map((a) => <span key={a.id} title={a.title} aria-label={a.title} className="ml-0.5">{a.emoji}</span>)}</td>
                 )}
               </tr>
             ))}

@@ -2,6 +2,7 @@ import type { Match, Session } from './types'
 import { pairKey, playerStandings, standings, summarize, type PlayerStat } from './stats'
 import { previewQueue } from './queue'
 import { nameOf } from './stats'
+import { closeCalls, comeback, courtWarrior, favourite, freshLegs, giantSlayer, hotPair, neverOutOfIt, perfectPartner, steady, type Holders } from './funAwards'
 
 /* ---------------------------------------------------------------------------------------------
  * Queue ETA
@@ -223,7 +224,7 @@ function shared(names: string[], field: number, detail: string): { winner: strin
  * Playful end-of-session superlatives. Only awards that have real data behind them are returned,
  * and ties are named together instead of picking one arbitrarily.
  */
-export function awards(s: Session): Award[] {
+function coreAwards(s: Session): Award[] {
   const teams = s.config.format === 'teams' && s.teams.length > 0
   // In Fixed teams the team is the unit that plays and wins, so rank and name teams. Otherwise rank players.
   const rows = standings(s)
@@ -329,21 +330,116 @@ export function awards(s: Session): Award[] {
       duos.set(k, d)
     }
   }
-  const duo = [...duos.values()]
-    .filter((d) => d.w + d.l >= 3 && d.w > d.l)
-    .sort((x, y) => y.w / (y.w + y.l) - x.w / (x.w + x.l) || y.w - x.w)[0]
-  if (duo && !teams) {
+  // Wins come first (as in the table), then the share of games won. Pairs level on both are ALL named: which of them was recorded first must never decide.
+  const eligible = [...duos.values()].filter((d) => d.w + d.l >= 3 && d.w > d.l)
+  const topW = Math.max(0, ...eligible.map((d) => d.w))
+  const byWins = eligible.filter((d) => d.w === topW)
+  const topShare = Math.max(0, ...byWins.map((d) => d.w / (d.w + d.l)))
+  const best = byWins.filter((d) => Math.abs(d.w / (d.w + d.l) - topShare) < 1e-9)
+  if (best.length && !teams) {
+    const nameOfId = (id: string) => byId.get(id)?.name ?? '?'
     out.push({
       id: 'duo',
       emoji: '🤝',
       title: 'Dynamic Duo',
-      winner: duo.ids.map((id) => byId.get(id)?.name ?? '?').join(' & '),
-      detail: `${duo.w}–${duo.l} as partners`,
-      who: duo.ids.map((id) => byId.get(id)?.name ?? '?'),
+      winner: best.map((d) => d.ids.map(nameOfId).sort((x, y) => x.localeCompare(y)).join(' & ')).sort((x, y) => x.localeCompare(y)).join(' · '),
+      detail: `${best[0].w}–${best[0].l} as partners`,
+      who: [...new Set(best.flatMap((d) => d.ids.map(nameOfId)))],
+      ...(best.length > 1 ? { tied: best.length } : {}),
     })
   }
 
   return out
+}
+
+/** The most awards ever shown. Awards beyond it are dropped in a fixed order (see AWARD_PRIORITY), never at random. */
+export const MAX_AWARDS = 14
+
+/**
+ * Which award to keep first when there are more than MAX_AWARDS. A fixed list, so the same night always gives the same answer. The
+ * lower down an award is, the sooner it is dropped. The headline awards are first; the extra ones are ordered so that the ones that
+ * can name someone further down the table are not the first to go.
+ */
+export const AWARD_PRIORITY = [
+  'iron', 'streak', 'duo', 'social', 'clutch', 'marathon',
+  'giant', 'comeback', 'partner', 'fresh', 'never', 'steady', 'close', 'favourite', 'warrior', 'hotpair',
+]
+
+/** A player holds an award when their name is in it (a duo or a team lists both names). */
+const holdersOf = (a: Award): string[] => a.who ?? []
+
+/**
+ * Keep at most MAX_AWARDS. When something has to go, go first the award whose holders already hold the most OTHER awards, so the list that
+ * stays reaches as many different people as possible. Ties in that count are broken by AWARD_PRIORITY.
+ */
+export function spread(list: Award[]): Award[] {
+  if (list.length <= MAX_AWARDS) return list
+  const kept = [...list]
+  const rank = (a: Award) => { const i = AWARD_PRIORITY.indexOf(a.id); return i < 0 ? AWARD_PRIORITY.length : i }
+  while (kept.length > MAX_AWARDS) {
+    const held = new Map<string, number>()
+    for (const a of kept) for (const n of holdersOf(a)) held.set(n, (held.get(n) ?? 0) + 1)
+    // how crowded an award's holders are: the most awards held by any one of them, besides this one
+    const crowd = (a: Award) => Math.max(0, ...holdersOf(a).map((n) => (held.get(n) ?? 1) - 1))
+    let drop = kept[0]
+    for (const a of kept) {
+      if (crowd(a) > crowd(drop) || (crowd(a) === crowd(drop) && rank(a) > rank(drop))) drop = a
+    }
+    kept.splice(kept.indexOf(drop), 1)
+  }
+  // keep the original reading order of the list
+  return list.filter((a) => kept.includes(a))
+}
+
+const nm = (s: Session, id: string) => nameOf(s, id)
+const names = (s: Session, h: Holders) => h.ids.map((id) => nm(s, id))
+
+/**
+ * Playful end-of-session superlatives. Only awards with real data behind them are returned, ties are named together instead of picking one
+ * arbitrarily, and the extra awards look at things that do not depend on where someone finished, so people lower in the table are named too.
+ * Every sentence is written to be kind: it says what someone DID (wins, games, minutes, partners), never a losing count.
+ */
+export function awards(s: Session): Award[] {
+  const out = coreAwards(s)
+  if (s.matches.length === 0) return out
+  const teams = s.config.format === 'teams' && s.teams.length > 0
+  if (teams) return spread(out) // the extra awards are about individual players; Fixed teams keep today's awards
+  const field = standings(s).length
+  const add = (id: string, emoji: string, title: string, h: Holders | null, detail: (h: Holders) => string) => {
+    if (!h) return
+    const g = shared(names(s, h), field, detail(h))
+    if (g) out.push({ id, emoji, title, ...g })
+  }
+  const have = (id: string) => out.find((a) => a.id === id)
+  const same = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x))
+
+  add('comeback', '🚀', 'Comeback Kid', comeback(s), (h) => `won ${h.value} more games in the second half of the night than in the first`)
+  add('giant', '🗡️', 'Giant Slayer', giantSlayer(s), (h) => `${h.value} ${h.value === 1 ? 'win' : 'wins'} over the leaders from the lower half of the table`)
+  add('partner', '🧩', 'Perfect Partner', perfectPartner(s), (h) => `partners won ${h.value}% more often when playing together`)
+  add('fresh', '⚡', 'Fresh Legs', freshLegs(s), (h) => `joined late and won ${h.value} of ${h.extra} games`)
+  add('never', '🌟', 'Never Out of It', neverOutOfIt(s), () => 'turned a rough stretch around and finished with a win')
+  add('steady', '🎯', 'In the Flow', steady(s), (h) => (h.value === 0 ? 'back on court every time, no sitting out between games' : `only ${h.value} games between their own games, on average`))
+  add('close', '😮', 'Close Calls', closeCalls(s), (h) => `was in ${h.value} games decided by 2 points or fewer`)
+
+  // Everyone's Favourite repeats Social Butterfly when it names the same people: skip it then.
+  const fav = favourite(s)
+  const soc = have('social')
+  if (fav && !(soc && same(soc.who ?? [], names(s, fav)))) add('favourite', '🤗', "Everyone's Favourite", fav, (h) => `partnered ${h.value} different people`)
+
+  // Court Warrior repeats Iron Player when it names the same people: skip it then.
+  const war = courtWarrior(s)
+  const iron = have('iron')
+  if (war && !(iron && same(iron.who ?? [], names(s, war)))) add('warrior', '🛡️', 'Court Warrior', war, (h) => `${h.value} minutes on court`)
+
+  // Hot Pair is a second duo: it must not be the pair Dynamic Duo already names.
+  const duo = have('duo')
+  const duoIds = (duo?.who ?? []).map((n) => s.players.find((p) => p.name === n)?.id).filter((x): x is string => !!x)
+  const hp = hotPair(s, duoIds)
+  if (hp) {
+    const who = hp.ids.map((id) => nm(s, id))
+    out.push({ id: 'hotpair', emoji: '🤜', title: 'Hot Pair', winner: who.join(' & '), who, detail: `${hp.wins} wins from ${hp.games} games together` })
+  }
+  return spread(out)
 }
 
 /** The awards each player or team holds, by name, for the standings tables. */
