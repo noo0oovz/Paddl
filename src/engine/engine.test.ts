@@ -242,21 +242,24 @@ describe('corrections and standings', () => {
     expect(s.courts[0].match).not.toBeNull()
   })
 
-  it('does not rank a lucky 1-0 above a solid 5-1', () => {
-    let s = createSession('t', { courts: 1 }, names(4))
-    s.players.forEach((p) => (p.name = p.name))
-    const ids = s.players.map((p) => p.id)
-    const mk = (a: string[], b: string[], w: 'a' | 'b', i: number) => ({
-      id: `x${i}`, seq: i + 1, court: 'Court 1', a, b, scoreA: w === 'a' ? 11 : 4, scoreB: w === 'a' ? 4 : 11, winner: w, at: i,
+  it('total wins come first: a solid 5-1 ranks above a lucky 1-0, and 6-4 ranks above a perfect 5-0', () => {
+    // singles games written directly: every player in the table faces stand-ins, so only the records separate them
+    const s = createSession('t', { courts: 1, format: 'singles' }, [{ name: 'Solid' }, { name: 'Lucky' }, { name: 'Grinder' }, { name: 'Perfect' }])
+    const id = Object.fromEntries(s.players.map((p) => [p.name, p.id]))
+    let n = 0
+    const game = (who: string, won: boolean) => ({
+      id: `x${++n}`, seq: n, court: 'Court 1', a: [id[who]], b: ['stand-in' + n], scoreA: null, scoreB: null, winner: (won ? 'a' : 'b') as 'a' | 'b', at: n,
     })
     s.matches = [
-      ...Array.from({ length: 5 }, (_, i) => mk([ids[0], ids[1]], [ids[2], ids[3]], 'a', i)),
-      mk([ids[0], ids[1]], [ids[2], ids[3]], 'b', 5),
+      ...Array.from({ length: 5 }, () => game('Solid', true)), game('Solid', false),
+      game('Lucky', true),
+      ...Array.from({ length: 6 }, () => game('Grinder', true)), ...Array.from({ length: 4 }, () => game('Grinder', false)),
+      ...Array.from({ length: 5 }, () => game('Perfect', true)),
     ]
-    s.seq = 6
-    const lucky = s.matches
-    expect(lucky).toHaveLength(6)
-    expect(standings(s)[0].wins).toBe(5)
+    s.seq = n
+    const rows = standings(s).filter((r) => r.wins + r.losses > 0)
+    // wins first (6, then 5, then 1); on equal wins the better win % is higher, with no smoothing
+    expect(rows.map((r) => [r.name, r.wins, r.losses])).toEqual([['Grinder', 6, 4], ['Perfect', 5, 0], ['Solid', 5, 1], ['Lucky', 1, 0]])
   })
 })
 

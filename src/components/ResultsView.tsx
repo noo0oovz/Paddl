@@ -5,6 +5,7 @@ import { PaddleBall } from './art'
 import { placeLabels } from './Standings'
 import { nameOf, ordinal, playerStandings, podiumOf, standings, summarize, tieNote, type PlayerStat } from '../engine/stats'
 import { join } from '../lib/util'
+import { isScoredSession } from '../engine/ranking'
 import { awardsByName, highlightsNotInAwards } from '../engine/insights'
 
 /** Time on court as minutes ("38 min", "1 h 5 min"); under a minute shows "<1 min", no data shows a dash. */
@@ -111,7 +112,7 @@ export function StandingsSection({ s }: { s: Session }) {
   const scored = rows.some((r) => r.pf + r.pa > 0)
   const badges = awardsByName(s)
   return (
-    <Section emoji="🏆" title="Final standings" hint={scored ? 'Ranked by win rate, then point difference' : 'Ranked by win rate'}>
+    <Section emoji="🏆" title="Final standings" hint={isScoredSession(s.matches) ? 'Ranked by wins, then win %, head-to-head, then points' : 'Ranked by wins, then win %, then head-to-head'}>
       <div className="overflow-x-auto">
         <table className="w-full min-w-0 text-sm">
           <thead>
@@ -126,7 +127,7 @@ export function StandingsSection({ s }: { s: Session }) {
           </thead>
           <tbody>
             {rows.map((r, i) => (
-              <tr key={r.id} className={`border-t border-slate-100 dark:border-white/5 ${i === 0 && r.wins > 0 ? 'bg-accent/10' : ''}`}>
+              <tr key={r.id} className={`border-t border-slate-100 dark:border-white/5 ${labels[i].startsWith('🥇') ? 'bg-accent/10' : ''}`}>
                 <td className="px-2 py-2.5 font-black whitespace-nowrap sm:px-4">{labels[i]}</td>
                 <td className="max-w-[6rem] truncate px-1.5 py-2.5 font-bold sm:max-w-[9rem] sm:px-2">{r.name}</td>
                 <td className="px-1.5 py-2.5 sm:px-2 text-right tabular-nums">{r.wins}</td>

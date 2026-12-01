@@ -4,8 +4,9 @@ import { placesOf, standings, tieNote } from './stats'
 import type { Session } from './types'
 
 /**
- * Head-to-head splits a tie between EXACTLY two players who are level on win rate, diff and wins. It counts only games where the two
- * were on opposite sides; partners never count. With three or more level, it does nothing (a head-to-head can run in a circle).
+ * Head-to-head separates players who are level on total wins AND win %. It counts only games where the two were on opposite sides (partners never
+ * count) and only among the players still tied at that step (a mini-league). Three or more tied players are split by their direct games; a circle
+ * (A beat B, B beat C, C beat A) leaves them equal. When a step splits a group, each part is ranked again using only its own members.
  */
 
 // Build a session where every game is a list of [a, b] winners/losers so the records are exact.
@@ -39,8 +40,9 @@ describe('head-to-head breaks a 2-way tie', () => {
     ])
     const rows = standings(s)
     const h = rows.find((r) => r.name === 'H')!, a = rows.find((r) => r.name === 'A')!
-    // the two really are level on win rate, diff and wins, so the head-to-head is what decides
-    expect([h.wins, h.losses, h.diff]).toEqual([a.wins, a.losses, a.diff])
+    // the two really are level on wins and win %, so the head-to-head is what decides
+    expect([h.wins, h.losses]).toEqual([a.wins, a.losses])
+    expect(h.byH2h && a.byH2h, 'both rows are marked as settled by head-to-head').toBe(true)
     expect(rows.filter((r) => r.wins === h.wins && r.losses === h.losses).map((r) => r.name).sort()).toEqual(['A', 'H'])
     expect(rows.indexOf(h)).toBeLessThan(rows.indexOf(a))
     const p = placesOf(rows)
@@ -91,13 +93,13 @@ describe('head-to-head breaks a 2-way tie', () => {
     expect([a.wins, a.losses]).toEqual([b.wins, b.losses])
     expect(rows.filter((r) => r.wins === a.wins && r.losses === a.losses).map((r) => r.name).sort()).toEqual(['A', 'B'])
     expect(placesOf(rows)[rows.indexOf(a)]).toBe(placesOf(rows)[rows.indexOf(b)])
-    expect(a.h2h ?? 0).toBe(0)
+    expect(a.byH2h || b.byH2h, 'nothing was settled by head-to-head, so no row is marked').toBe(false)
   })
 })
 
-describe('head-to-head never splits three or more', () => {
-  it('a three-way level tie with a circular head-to-head stays tied', () => {
-    // A beats B, B beats C, C beats A, and each has the same W-L and diff
+describe('head-to-head among three or more: a mini-league of their direct games', () => {
+  it('a three-way tie with a circular head-to-head stays tied', () => {
+    // A beats B, B beats C, C beats A: each of the three has one head-to-head win and one loss
     const s = sessionFrom(['A', 'B', 'C', 'D', 'E', 'F'], [
       { a: ['A', 'D'], b: ['B', 'E'], winner: 'a' },
       { a: ['B', 'D'], b: ['C', 'E'], winner: 'a' },
@@ -105,8 +107,77 @@ describe('head-to-head never splits three or more', () => {
     ])
     const rows = standings(s)
     const trio = ['A', 'B', 'C'].map((n) => rows.find((r) => r.name === n)!)
+    expect(trio.map((r) => [r.wins, r.losses])).toEqual([[1, 1], [1, 1], [1, 1]])
     const p = trio.map((r) => placesOf(rows)[rows.indexOf(r)])
     expect(new Set(p).size).toBe(1)
+    expect(trio.some((r) => r.byH2h), 'a circle settles nobody').toBe(false)
+  })
+
+  it('three tied players with a clear order among their own games are split: A beat B and C, B beat C', () => {
+    // singles games written directly. A, B and C are all 2-2; X and Y are outside opponents.
+    const s = sessionFrom(['A', 'B', 'C', 'X', 'Y'], [
+      { a: ['A'], b: ['B'], winner: 'a' }, { a: ['A'], b: ['C'], winner: 'a' }, { a: ['B'], b: ['C'], winner: 'a' },
+      { a: ['X'], b: ['A'], winner: 'a' }, { a: ['Y'], b: ['A'], winner: 'a' },
+      { a: ['B'], b: ['X'], winner: 'a' }, { a: ['Y'], b: ['B'], winner: 'a' },
+      { a: ['C'], b: ['X'], winner: 'a' }, { a: ['C'], b: ['Y'], winner: 'a' },
+    ])
+    const rows = standings(s)
+    const rec = (n: string) => { const r = rows.find((x) => x.name === n)!; return [r.wins, r.losses] }
+    expect([rec('A'), rec('B'), rec('C')]).toEqual([[2, 2], [2, 2], [2, 2]])
+    const order = rows.map((r) => r.name)
+    expect(order.indexOf('A')).toBeLessThan(order.indexOf('B'))
+    expect(order.indexOf('B')).toBeLessThan(order.indexOf('C'))
+    const p = placesOf(rows), at = (n: string) => p[order.indexOf(n)]
+    expect(at('B')).toBe(at('A') + 1)
+    expect(at('C')).toBe(at('B') + 1)
+    expect(['A', 'B', 'C'].every((n) => rows.find((r) => r.name === n)!.byH2h)).toBe(true)
+  })
+
+  it('after a step splits a group, each part is ranked again from the start using only its own members', () => {
+    // A, B, C, D are all 3-3. Among the four: A beat B and C, B beat C and D, C beat D, D beat A. That is 2 head-to-head wins for A and B and
+    // 1 for C and D, so the group splits into {A, B} and {C, D}. In the first part the only game left is A beat B, in the second C beat D.
+    const s = sessionFrom(['A', 'B', 'C', 'D', 'X', 'Y', 'Z'], [
+      { a: ['A'], b: ['B'], winner: 'a' }, { a: ['A'], b: ['C'], winner: 'a' }, { a: ['B'], b: ['C'], winner: 'a' },
+      { a: ['B'], b: ['D'], winner: 'a' }, { a: ['C'], b: ['D'], winner: 'a' }, { a: ['D'], b: ['A'], winner: 'a' },
+      // outside games make every one of the four 3-3
+      { a: ['A'], b: ['X'], winner: 'a' }, { a: ['Y'], b: ['A'], winner: 'a' }, { a: ['Z'], b: ['A'], winner: 'a' },
+      { a: ['B'], b: ['X'], winner: 'a' }, { a: ['Y'], b: ['B'], winner: 'a' }, { a: ['Z'], b: ['B'], winner: 'a' },
+      { a: ['C'], b: ['X'], winner: 'a' }, { a: ['C'], b: ['Y'], winner: 'a' }, { a: ['Z'], b: ['C'], winner: 'a' },
+      { a: ['D'], b: ['X'], winner: 'a' }, { a: ['D'], b: ['Y'], winner: 'a' }, { a: ['Z'], b: ['D'], winner: 'a' },
+    ])
+    const rows = standings(s)
+    for (const n of ['A', 'B', 'C', 'D']) { const r = rows.find((x) => x.name === n)!; expect([n, r.wins, r.losses]).toEqual([n, 3, 3]) }
+    const order = rows.map((r) => r.name)
+    expect(order.filter((n) => 'ABCD'.includes(n))).toEqual(['A', 'B', 'C', 'D'])
+    const p = placesOf(rows), at = (n: string) => p[order.indexOf(n)]
+    expect(new Set(['A', 'B', 'C', 'D'].map(at)).size, 'four different places').toBe(4)
+  })
+
+  it('the result does not depend on the order the games were recorded or on the order of the names', () => {
+    const games = [
+      { a: ['A'], b: ['B'], winner: 'a' as const }, { a: ['A'], b: ['C'], winner: 'a' as const }, { a: ['B'], b: ['C'], winner: 'a' as const },
+      { a: ['X'], b: ['A'], winner: 'a' as const }, { a: ['Y'], b: ['A'], winner: 'a' as const },
+      { a: ['B'], b: ['X'], winner: 'a' as const }, { a: ['Y'], b: ['B'], winner: 'a' as const },
+      { a: ['C'], b: ['X'], winner: 'a' as const }, { a: ['C'], b: ['Y'], winner: 'a' as const },
+    ]
+    const base = standings(sessionFrom(['A', 'B', 'C', 'X', 'Y'], games)).map((r) => r.name)
+    expect(standings(sessionFrom(['A', 'B', 'C', 'X', 'Y'], [...games].reverse())).map((r) => r.name)).toEqual(base)
+    expect(standings(sessionFrom(['Y', 'C', 'X', 'B', 'A'], games)).map((r) => r.name)).toEqual(base)
+  })
+
+  it('level on wins but not on win % is settled by win % alone, with no head-to-head step', () => {
+    // B is 3-0 and A is 3-3 (A lost to B, and to Z twice). Both have 3 wins; B has the better win %, even though B also beat A head-to-head.
+    const s = sessionFrom(['A', 'B', 'X', 'Y', 'Z'], [
+      { a: ['B'], b: ['A'], winner: 'a' }, { a: ['B'], b: ['X'], winner: 'a' }, { a: ['B'], b: ['Y'], winner: 'a' },
+      { a: ['A'], b: ['X'], winner: 'a' }, { a: ['A'], b: ['Y'], winner: 'a' }, { a: ['Z'], b: ['A'], winner: 'a' },
+      { a: ['Z'], b: ['A'], winner: 'a' }, { a: ['A'], b: ['Z'], winner: 'a' },
+    ])
+    const rows = standings(s)
+    const a = rows.find((r) => r.name === 'A')!, b = rows.find((r) => r.name === 'B')!
+    expect([b.wins, a.wins]).toEqual([3, 3])
+    expect(b.losses).toBeLessThan(a.losses)
+    expect(rows.indexOf(b)).toBeLessThan(rows.indexOf(a))
+    expect(b.byH2h).toBe(false)
   })
 })
 
@@ -132,7 +203,7 @@ describe('head-to-head in fixed teams, and the tie note', () => {
     const game = (a: string[], b: string[], winner: 'a' | 'b', i: number) => ({
       id: 'm' + i, seq: i, court: s.courts[0].name, a: a.map((n) => id[n]), b: b.map((n) => id[n]), scoreA: null, scoreB: null, winner, at: 1000 + i, ms: 60000,
     })
-    // Team A and Team B both finish 2-1. B beat A head-to-head. C is 1-2 and D is 0-2 so nobody else is level with them.
+    // Team A and Team B both finish 2-1. B beat A head-to-head. C is 1-1 and D is 0-2 so nobody else is level with them.
     s = {
       ...s, seq: 5,
       matches: [

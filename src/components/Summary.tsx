@@ -149,7 +149,7 @@ export const ShareCard = forwardRef<HTMLDivElement, { s: Session; part: Part }>(
               </thead>
               <tbody>
                 {rows.map((r, i) => (
-                  <tr key={r.id} style={{ borderTop: `1px solid ${C.line}`, background: i === 0 && r.wins > 0 ? '#fffbeb' : undefined, textAlign: 'right' }}>
+                  <tr key={r.id} style={{ borderTop: `1px solid ${C.line}`, background: labels[i].startsWith('🥇') ? '#fffbeb' : undefined, textAlign: 'right' }}>
                     <td style={{ textAlign: 'left', padding: '8px 6px', fontWeight: 800, whiteSpace: 'nowrap' }}>{labels[i]}</td>
                     <td style={{ textAlign: 'left', padding: '8px 6px', fontWeight: 700 }}>{r.name}</td>
                     <td style={{ padding: '8px 6px' }}>{r.wins}</td>

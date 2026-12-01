@@ -2,6 +2,7 @@ import { awardsByName } from '../engine/insights'
 import { placesOf, standings, tieNote, tieSizes } from '../engine/stats'
 import type { PlayerStat } from '../engine/stats'
 import type { Session } from '../engine/types'
+import { isScoredSession } from '../engine/ranking'
 import { Empty } from './ui'
 
 export function medal(i: number): string {
@@ -74,7 +75,7 @@ export default function Standings({ s }: { s: Session }) {
         <p className="mt-2 text-xs text-slate-500">{[...new Map([...badges.values()].flat().map((a) => [a.id, a])).values()].map((a) => `${a.emoji} ${a.title}`).join('  ·  ')}</p>
       )}
       {note && <p className="mt-2 text-xs text-slate-500">{note}</p>}
-      <p className="mt-2 text-xs text-slate-500">Ranked by win rate (small samples are smoothed){scored ? ', then point difference' : ''}. GP = games played.</p>
+      <p className="mt-2 text-xs text-slate-500">Ranked by wins, then win %, then head-to-head{isScoredSession(s.matches) ? ', then points' : ''}. GP = games played.</p>
     </div>
   )
 }

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import * as S from './session'
 import { busyIds, previewQueue, waitingUnits } from './queue'
-import { countMatches, placesOf, playerStandings, podiumOf, standings } from './stats'
+import { countMatches, placesOf, playerStandings, podiumOf, standings, tieNote } from './stats'
+import { checkRanking } from './rankoracle.testkit'
 import { awards, highlightsNotInAwards, waitMs } from './insights'
 import type { Mode, Session } from './types'
 
@@ -67,19 +68,17 @@ function check(s: Session, where: string) {
     if (i > 0) expect(p, `${where}: places go down`).toBeGreaterThanOrEqual(places[i - 1])
     if (i === 0 || places[i - 1] !== p) expect(p, `${where}: place number`).toBe(i + 1)
   })
-  // equal records MUST share a place, and different records MUST NOT (this is the rule the final standings broke: the same four players were
-  // numbered 2, 2, 2, 2 in one place and 2nd, 3rd in another)
-  st.forEach((r, i) => {
-    if (i === 0) return
-    const q = st[i - 1]
-    const level = r.wins === q.wins && r.losses === q.losses && r.diff === q.diff
-    // the one exception: exactly two level players split by a decided head-to-head. Then their h2h values are opposite (+1 / -1) and
-    // they must not share a place. Any other level pair must share one.
-    const split = level && (r.h2h ?? 0) !== 0 && (q.h2h ?? 0) === -(r.h2h ?? 0)
-    if (split) expect(places[i], `${where}: ${q.name} and ${r.name} split by head-to-head but share a place`).toBeGreaterThan(places[i - 1])
-    else if (level) expect(places[i], `${where}: ${q.name} and ${r.name} have the same record but different places`).toBe(places[i - 1])
-    else expect(places[i], `${where}: ${q.name} and ${r.name} have different records but the same place`).toBeGreaterThan(places[i - 1])
-  })
+  // The new ranking rules (total wins, win %, head-to-head among the units still level, and points only when EVERY game is scored), checked against
+  // an independent restatement of the rules in rankoracle.testkit.ts that reads only the recorded games: equal wins AND win % with nothing to
+  // separate them share a place; anyone the engine separated differs in wins, win %, a head-to-head result among their group, or (scored) points.
+  const rk = checkRanking(s, where)
+  expect(rk.places, `${where}: the checked places are the places shown`).toEqual(places)
+  // the tie note is there exactly when someone shares a place or a head-to-head split someone, and it only mentions head-to-head when it did
+  const anyTie = places.some((p, i) => st[i].wins + st[i].losses > 0 && places.some((q, j) => j !== i && q === p && st[j].wins + st[j].losses > 0))
+  const anySplit = st.some((r) => r.byH2h)
+  expect(!!tieNote(st), `${where}: tie note shown wrongly (tie ${anyTie}, head-to-head ${anySplit})`).toBe(anyTie || anySplit)
+  if (anySplit) expect(tieNote(st), where).toContain('head-to-head')
+  else expect(tieNote(st) ?? '', where).not.toContain('head-to-head')
   // the podium holds exactly the people in the top three places who have a win: nobody is left off, nobody extra is on
   { const want = st.filter((r, i) => places[i] <= 3 && r.wins > 0).length; expect(podiumOf(st, 99).length, `${where}: the podium has the wrong number of people`).toBe(want) }
   for (const x of podiumOf(st)) { expect(x.place).toBeLessThanOrEqual(3); expect(x.row.wins).toBeGreaterThan(0); expect(places[st.indexOf(x.row)]).toBe(x.place) }
