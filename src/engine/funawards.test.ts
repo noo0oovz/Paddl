@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import * as S from './session'
 import { AWARD_PRIORITY, MAX_AWARDS, awards, highlightsNotInAwards, spread, type Award } from './insights'
 import { MIN, closeCalls, comeback, courtWarrior, favourite, freshLegs, giantSlayer, hotPair, neverOutOfIt, perfectPartner, steady } from './funAwards'
+import { standings, summarize } from './stats'
 import type { Match, Session } from './types'
 
 /**
@@ -356,5 +357,80 @@ describe('the cap (spread)', () => {
   it('is deterministic: the same list always gives the same answer, however it is arranged in memory', () => {
     const list = AWARD_PRIORITY.map((id, i) => award(id, ['P' + (i % 5)]))
     expect(spread(list).map((a) => a.id)).toEqual(spread([...list]).map((a) => a.id))
+  })
+})
+
+describe('a game stored twice under one id is one game in the awards and the totals', () => {
+  // Ann+Bob beat Cat+Dan: that record is stored TWICE under the same id. One other game: Ann+Cat beat Bob+Dan. Counted once the night is
+  // 2 games; Ann and Bob have played 1 game as partners and won it, and Ann and Cat 1 game.
+  function dupNight(): Session {
+    const s = night(4, (p) => [
+      { ...g([p(1), p(2)], [p(3), p(4)], 'a', [11, 5]), id: 'dup' },
+      { ...g([p(1), p(2)], [p(3), p(4)], 'a', [11, 5]), id: 'dup' },
+      { ...g([p(1), p(3)], [p(2), p(4)], 'a', [11, 9]), id: 'other' },
+    ])
+    // night() renames ids, so put the duplicate ids back
+    s.matches[0].id = 'dup'; s.matches[1].id = 'dup'; s.matches[2].id = 'other'
+    return s
+  }
+  it('the summary counts the repeated record once', () => {
+    const s = dupNight()
+    expect(s.matches.length).toBe(3)
+    expect(summarize(s).matches).toBe(2)
+    expect(summarize(s).totalPoints).toBe(11 + 5 + 11 + 9)
+  })
+  it('no award is built from the repeat: a pair with only 2 real games together is not a Dynamic Duo', () => {
+    // Ann & Bob really played 2 games together (ids g1 and g2) and won both; g2 is stored twice, so there are 3 RECORDS. Dynamic Duo needs
+    // 3 games together: 3 records would wrongly give it, 2 real games must not.
+    const s = night(4, (p) => [
+      g([p(1), p(2)], [p(3), p(4)], 'a', [11, 5]),
+      g([p(1), p(2)], [p(3), p(4)], 'a', [11, 6]),
+      g([p(1), p(2)], [p(3), p(4)], 'a', [11, 6]),
+    ])
+    s.matches[0].id = 'g1'; s.matches[1].id = 'g2'; s.matches[2].id = 'g2'
+    expect(s.matches.length).toBe(3)
+    expect(awards(s).find((a) => a.id === 'duo'), 'two real games together is not enough').toBeUndefined()
+    // control: with a genuine third game the same pair IS the duo
+    s.matches[2].id = 'g3'
+    expect(awards(s).find((a) => a.id === 'duo')?.winner).toBe('P1 & P2')
+  })
+  it('the table, the summary and the awards all agree on the number of games', () => {
+    const s = dupNight()
+    const rows = standings(s)
+    const ann = rows.find((r) => r.name === 'P1')!
+    expect(ann.played).toBe(2)
+    expect(summarize(s).matches).toBe(2)
+  })
+})
+
+describe('wording that fits the format', () => {
+  it('singles: Social Butterfly never talks about partners', () => {
+    // 6 singles players. P1 faces all 5 others; the rest only meet P1 and one neighbour, so P1 is the only one with 5 different opponents.
+    const s = night(6, (p) => [
+      g([p(1)], [p(2)], 'a'), g([p(1)], [p(3)], 'a'), g([p(1)], [p(4)], 'a'), g([p(1)], [p(5)], 'a'), g([p(1)], [p(6)], 'a'),
+      g([p(2)], [p(3)], 'a'), g([p(4)], [p(5)], 'a'),
+    ], { format: 'singles' })
+    const social = awards(s).find((a) => a.id === 'social')
+    expect(social, 'P1 met everyone, nobody else did').toBeTruthy()
+    expect(social!.winner).toBe('P1')
+    expect(social!.detail).not.toMatch(/partner/i)
+    expect(social!.detail).toBe('faced 5 different opponents')
+  })
+  it('doubles: the Social Butterfly sentence still names partners and opponents', () => {
+    const s = night(6, (p) => [
+      g([p(1), p(2)], [p(3), p(4)], 'a'), g([p(1), p(3)], [p(5), p(6)], 'a'), g([p(1), p(4)], [p(2), p(5)], 'a'), g([p(1), p(5)], [p(3), p(6)], 'a'),
+    ])
+    const social = awards(s).find((a) => a.id === 'social')
+    expect(social?.detail).toMatch(/played with \d+ partners? and faced \d+ opponents?/)
+  })
+  it('a rematch of two single players says "leads", and of two pairs says "lead"', async () => {
+    const { rivalryFor } = await import('./insights')
+    const single = night(4, (p) => [g([p(1)], [p(2)], 'a'), g([p(1)], [p(2)], 'a')], { format: 'singles' })
+    const a = single.players[0].id, b = single.players[1].id
+    expect(rivalryFor(single, [a], [b])!.text).toBe('Rematch alert: P1 leads 2–0 tonight')
+    expect(rivalryFor(single, [b], [a])!.text).toBe('Rematch alert: P1 leads 2–0 tonight')
+    const dbl = night(4, (p) => [g([p(1), p(2)], [p(3), p(4)], 'a')])
+    const [w, x, y, z] = dbl.players.map((q) => q.id)
+    expect(rivalryFor(dbl, [w, x], [y, z])!.text).toBe('Rematch alert: P1 & P2 lead 1–0 tonight')
   })
 })

@@ -54,7 +54,8 @@
 
   --color-red-50: #fff1f1;
   --color-red-300: #ff9b9b;
-  --color-red-600: #f0364a;
+  /* 4.8:1 against white, both as a button fill under white text and as text on a white card (the brighter #f0364a gave 3.94). Dark-theme red TEXT is brightened further down. */
+  --color-red-600: #d92b3f;
   --color-red-700: #d41f35;
   --color-red-800: #9d1426;
   --color-red-900: #6e0f1d;
@@ -324,3 +325,5 @@ body::before {
 .board-scroll .text-slate-400,
 .always-dark .text-slate-400 { color: #8a96b2; }
 .dark .hover\:text-red-600:hover { color: #ff7a86; }
+/* Red TEXT on a dark card needs the bright red (the darker token is only 3.7:1 there), while a red FILL under white text needs the darker one (4.8:1). */
+.dark .text-red-600 { color: #ff6b7a; }

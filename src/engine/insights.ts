@@ -1,6 +1,7 @@
 import type { Match, Session } from './types'
 import { pairKey, playerStandings, standings, summarize, type PlayerStat } from './stats'
 import { previewQueue } from './queue'
+import { distinctGames } from './ranking'
 import { nameOf } from './stats'
 import { closeCalls, comeback, courtWarrior, favourite, freshLegs, giantSlayer, hotPair, neverOutOfIt, perfectPartner, steady, type Holders } from './funAwards'
 
@@ -121,7 +122,9 @@ export function rivalryFor(s: Session, a: string[], b: string[]): Rivalry | null
   const nameA = a.map((id) => nameOf(s, id)).join(' & ')
   const nameB = b.map((id) => nameOf(s, id)).join(' & ')
   if (h.w + h.l >= 1) {
-    const lead = h.w === h.l ? `tied ${h.w}–${h.l}` : h.w > h.l ? `${nameA} lead ${h.w}–${h.l}` : `${nameB} lead ${h.l}–${h.w}`
+    // "Ana & Ben lead 2–0" but "Kp leads 2–0": a single player is one person
+    const verb = (side: string[]) => (side.length === 1 ? 'leads' : 'lead')
+    const lead = h.w === h.l ? `tied ${h.w}–${h.l}` : h.w > h.l ? `${nameA} ${verb(a)} ${h.w}–${h.l}` : `${nameB} ${verb(b)} ${h.l}–${h.w}`
     return { kind: 'rematch', text: `Rematch alert: ${lead} tonight` }
   }
   // Singles (or fixed teams are covered above): nemesis on an individual level.
@@ -153,12 +156,23 @@ export function rivalryFor(s: Session, a: string[], b: string[]): Rivalry | null
  * Streak announcements
  * ------------------------------------------------------------------------------------------- */
 
+/**
+ * The players on side A who actually carry the court's streak. In plain Winners stay both holders won every game together, so it is all of
+ * side A. In "split the winners" each winner has their own count and a newcomer who has not won yet is on side A with a streak of 0, so only
+ * the players whose own count equals the court's best are named (and shown as the holders).
+ */
+export function streakHolders(m: { a: string[]; streak: number; streaks?: Record<string, number> }): string[] {
+  if (!m.streaks) return m.a
+  const holders = m.a.filter((id) => (m.streaks![id] ?? 0) === m.streak)
+  return holders.length ? holders : m.a
+}
+
 /** "3-game win streak on Court 2!" for the court's current winners, or null below 2 in a row. */
 export function streakCall(s: Session, courtId: string): string | null {
   const c = s.courts.find((x) => x.id === courtId)
   const streak = c?.match?.streak ?? 0
   if (!c?.match || streak < 2) return null
-  const names = c.match.a.map((id) => nameOf(s, id)).join(' & ')
+  const names = streakHolders(c.match).map((id) => nameOf(s, id)).join(' & ')
   return `${streak}-game win streak on ${c.name}: ${names}!`
 }
 
@@ -185,7 +199,7 @@ function isClose(m: Match): boolean {
 function variety(s: Session, id: string): { partners: number; opponents: number } {
   const partners = new Set<string>()
   const opponents = new Set<string>()
-  for (const m of s.matches) {
+  for (const m of distinctGames(s.matches)) {
     const mine = m.a.includes(id) ? m.a : m.b.includes(id) ? m.b : null
     if (!mine) continue
     const other = mine === m.a ? m.b : m.a
@@ -224,7 +238,9 @@ function shared(names: string[], field: number, detail: string): { winner: strin
  * Playful end-of-session superlatives. Only awards that have real data behind them are returned,
  * and ties are named together instead of picking one arbitrarily.
  */
-function coreAwards(s: Session): Award[] {
+function coreAwards(session: Session): Award[] {
+  // a game stored twice under one id is one game, here as in the table
+  const s: Session = { ...session, matches: distinctGames(session.matches) }
   const teams = s.config.format === 'teams' && s.teams.length > 0
   // In Fixed teams the team is the unit that plays and wins, so rank and name teams. Otherwise rank players.
   const rows = standings(s)
@@ -291,7 +307,10 @@ function coreAwards(s: Session): Award[] {
     const g = shared(
       final.map((x) => x.r.name),
       rows.length,
-      `played with ${v.partners} partner${v.partners === 1 ? '' : 's'} and faced ${v.opponents} opponent${v.opponents === 1 ? '' : 's'}`,
+      // in singles nobody has a partner, so the sentence is only about opponents
+      s.config.format === 'singles'
+        ? `faced ${v.opponents} different opponent${v.opponents === 1 ? '' : 's'}`
+        : `played with ${v.partners} partner${v.partners === 1 ? '' : 's'} and faced ${v.opponents} opponent${v.opponents === 1 ? '' : 's'}`,
     )
     if (g) out.push({ id: 'social', emoji: '🦋', title: 'Social Butterfly', ...g })
   }
@@ -451,7 +470,7 @@ export function awardsByName(s: Session): Map<string, Award[]> {
 
 function partnersOf(s: Session, id: string): string[] {
   const out: string[] = []
-  for (const m of s.matches) {
+  for (const m of distinctGames(s.matches)) {
     const mine = m.a.includes(id) ? m.a : m.b.includes(id) ? m.b : null
     if (mine) out.push(...mine.filter((x) => x !== id))
   }
@@ -460,7 +479,7 @@ function partnersOf(s: Session, id: string): string[] {
 
 function opponentsOf(s: Session, id: string): string[] {
   const out: string[] = []
-  for (const m of s.matches) {
+  for (const m of distinctGames(s.matches)) {
     if (m.a.includes(id)) out.push(...m.b)
     else if (m.b.includes(id)) out.push(...m.a)
   }

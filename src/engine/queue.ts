@@ -1,6 +1,6 @@
 import type { Format, Mode, Player, Session } from './types'
 import { countMatches, gamesOf, medianGames, pairKey, type Counts } from './stats'
-import { hash, isShuffly, lastPartners, seedOf, type SplitContext, type Unit } from './matchingShared'
+import { hash, isShuffly, lastPartners, seedOf, widePool, type SplitContext, type Unit } from './matchingShared'
 import { fairParticipationGap, fairSplitCost } from './fairPlay'
 import { skillGroupPenalty, skillSplitCost } from './skillBalanced'
 
@@ -16,12 +16,17 @@ export interface Proposal {
   b: string[]
 }
 
+/** Ratings are used by Skill balanced and by nothing else. Every place that may read a player's rating asks this one question. */
+const ratingsInUse = (s: Session): boolean => s.config.mode === 'skill'
+
 /**
  * A fingerprint of who can be picked: everyone active, with their priority overrides. A redraw is pinned together with this, so
  * if anyone joins, leaves, takes a break, comes back, or is moved with Play next or Send to back, the pin is void: the line it
  * was chosen from no longer exists. (Games finishing change who is FREE, not who is in the line, and are handled by the free check.)
  */
 export function lineKey(s: Session): string {
+  // Ratings are NOT part of the key. A rating change must never void a pin: the pin names WHO plays, and dropping it would send the draw
+  // down the wide "redraw" path, which can pass over people who are owed a game. A rating change re-splits the pinned four instead.
   return s.players.filter((p) => p.status === 'active').map((p) => `${p.id}${p.prio ? ':' + p.prio : ''}`).sort().join(',')
 }
 
@@ -68,7 +73,7 @@ export function availableUnits(s: Session, exclude: Set<string>, counts: Counts)
   const runs = runsOf(s, limit)
   // Skill ratings are handed to the queue ONLY in Skill balanced. Every other mode gets level 0 here, so a strategy outside
   // skillBalanced.ts has no rating to read, even by accident.
-  const rated = s.config.mode === 'skill'
+  const rated = ratingsInUse(s)
   const median = medianGames(s, counts)
   const ok = (p: Player | undefined): p is Player => !!p && p.status === 'active' && !exclude.has(p.id)
   const byId = new Map(s.players.map((p) => [p.id, p]))
@@ -178,7 +183,15 @@ export function proposeMatch(s: Session, exclude: Set<string>, counts = countMat
     const free = new Set(units.flatMap((u) => u.ids))
     const all = [...s.pinned.a, ...s.pinned.b]
     const sizeOk = s.pinned.a.length === s.pinned.b.length && all.length === (s.config.format === 'singles' ? 2 : 4)
-    if (sizeOk && s.pinned.line === lineKey(s) && new Set(all).size === all.length && all.every((id) => free.has(id))) return { a: [...s.pinned.a], b: [...s.pinned.b] }
+    if (sizeOk && s.pinned.line === lineKey(s) && new Set(all).size === all.length && all.every((id) => free.has(id))) {
+      if (ratingsInUse(s) && s.config.format === 'doubles') {
+        // The four who play were chosen with the redraw, but their ratings may have changed since: split THESE four again, fairest first.
+        const four = all.map((id) => units.find((u) => u.ids[0] === id)!)
+        const best = splitsOf(four, 'doubles').map(([A, B]) => ({ A, B, cost: splitCost(s, counts, A, B, ctx, true) })).sort((x, y) => x.cost - y.cost)[0]
+        return { a: best.A.flatMap((u) => u.ids), b: best.B.flatMap((u) => u.ids) }
+      }
+      return { a: [...s.pinned.a], b: [...s.pinned.b] }
+    }
   }
 
   // Manual overrides: "play next" players are forced in, "sent to back" players only fill leftover spots.
@@ -198,8 +211,8 @@ export function proposeMatch(s: Session, exclude: Set<string>, counts = countMat
     const cutoff = normal[r - 1].debt
     const must = normal.filter((u) => u.debt > cutoff)
     const needed = r - must.length
-    let tied = normal.filter((u) => u.debt <= cutoff && (isShuffly(s) ? u.debt >= cutoff - 1 : u.debt === cutoff))
-    if (!isShuffly(s)) {
+    let tied = normal.filter((u) => u.debt <= cutoff && (widePool(s) ? u.debt >= cutoff - 1 : u.debt === cutoff))
+    if (!widePool(s)) {
       // Waiting longer beats variety. Among players on the same number of games, only those who have waited at least
       // as long as the last person who would get in are eligible, so someone who has just come off court can never
       // be picked ahead of someone who was already waiting (that is what made the "on deck" match change).
@@ -214,7 +227,7 @@ export function proposeMatch(s: Session, exclude: Set<string>, counts = countMat
       }
     }
     tied = tied.slice(0, 9)
-    rankOf = (u) => (isShuffly(s) ? 0 : tied.indexOf(u))
+    rankOf = (u) => (widePool(s) ? 0 : tied.indexOf(u))
     candidates = combos(tied, needed).map((c) => [...front, ...must, ...c])
   }
 
@@ -249,7 +262,10 @@ export function proposeChallengers(s: Session, exclude: Set<string>, counts = co
   if (s.config.format !== 'doubles') return units.length ? units[0].ids : null
   if (units.length < 2) return null
   const first = units[0]
-  const pool = units.slice(1, 4)
+  // Losers go to the back: the partner is picked for variety ONLY among players who have waited exactly as long as the second in line. Taking the
+  // next three in line let someone who had just lost be chosen over players who had been waiting since before them.
+  const second = units[1]
+  const pool = units.slice(1, 4).filter((u) => u.last === second.last && u.pri === second.pri)
   let best = pool[0]
   let bestN = Infinity
   for (const u of pool) {

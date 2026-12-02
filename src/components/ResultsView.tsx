@@ -109,7 +109,7 @@ function Section({ emoji, title, hint, children, defaultOpen = true }: { emoji: 
 export function StandingsSection({ s }: { s: Session }) {
   const rows = standings(s)
   const labels = placeLabels(rows)
-  const scored = rows.some((r) => r.pf + r.pa > 0)
+  const scored = isScoredSession(s.matches)
   const badges = awardsByName(s)
   return (
     <Section emoji="🏆" title="Final standings" hint={isScoredSession(s.matches) ? 'Ranked by wins, then win %, head-to-head, then points' : 'Ranked by wins, then win %, then head-to-head'}>

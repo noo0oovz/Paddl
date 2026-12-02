@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { HardDriveDownload, HelpCircle, Home, MoreHorizontal, Smartphone } from 'lucide-react'
 import ThemeSwitch from './ThemeSwitch'
 import HapticsToggle from './HapticsToggle'
@@ -7,6 +7,27 @@ import HapticsToggle from './HapticsToggle'
 export default function MoreMenu({ onHelp, onHome, onData, onInstall }: { onHelp: () => void; onHome: () => void; onData: () => void; onInstall: () => void }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
+  /**
+   * How far to slide the panel right so it stays on screen: on a narrow phone the button is not at the screen's edge, so a panel right-aligned to it ran off
+   * the left. It moves by its `right` offset, not by a transform: the entrance animation owns `transform` and would hide the shift for its first 0.28 s.
+   */
+  const [shift, setShift] = useState(0)
+
+  useLayoutEffect(() => {
+    if (!open || !panel.current) { setShift(0); return }
+    const r = panel.current.getBoundingClientRect()
+    const margin = 8
+    const left = r.left - shift // where it sits with no shift
+    const right = r.right - shift
+    const max = document.documentElement.clientWidth
+    // move right if it starts off the left edge, left if it ends off the right edge, but never push either edge out
+    let dx = 0
+    if (left < margin) dx = margin - left
+    else if (right > max - margin) dx = max - margin - right
+    setShift(dx)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open])
 
   useEffect(() => {
     if (!open) return
@@ -26,7 +47,7 @@ export default function MoreMenu({ onHelp, onHome, onData, onInstall }: { onHelp
     <div ref={ref} className="relative">
       <button className="btn-soft hit !min-h-9 !px-2.5" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-label="More options" title="More"><MoreHorizontal size={18} /></button>
       {open && (
-        <div className="paddl-in absolute right-0 z-30 mt-2 w-64 space-y-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-2xl dark:border-white/10 dark:bg-slate-900">
+        <div ref={panel} style={shift ? { right: `${-shift}px` } : undefined} className="paddl-in absolute right-0 z-30 mt-2 w-64 max-w-[calc(100vw-1rem)] space-y-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-2xl dark:border-white/10 dark:bg-slate-900">
           <div className="label !mb-1">Theme</div>
           <ThemeSwitch fill />
           <HapticsToggle />

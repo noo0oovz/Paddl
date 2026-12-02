@@ -47,6 +47,15 @@ export function isShuffly(s: Session): boolean {
   return !!s.fresh || s.config.mode === 'mystery'
 }
 
+/**
+ * Whether WHO plays may be drawn from a wider pool (people one game ahead as well as those owed a game). Only a host remix asks for that.
+ * Mystery mix is surprising because of how the four are SPLIT, not because it lets someone who is owed a game be passed over: with the wide
+ * pool its games-played gap reached 2 on most nights, while it promises to stay fair on games played.
+ */
+export function widePool(s: Session): boolean {
+  return !!s.fresh
+}
+
 /** For each player, who they partnered in their latest doubles game. Uses only who played with whom, never results or ratings. */
 export function lastPartners(s: Session): Map<string, string> {
   const out = new Map<string, string>()

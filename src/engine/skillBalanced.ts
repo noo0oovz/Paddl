@@ -13,6 +13,13 @@ const OPP = 1
 const SKILL = 25
 /** Smaller than the skill term (25 per rating point): a repeated partner is avoided when it costs little balance, never at the price of a lopsided game. */
 export const SKILL_REPEAT_PARTNER_PENALTY = 6
+/**
+ * The most that variety (earlier partners, earlier opponents, a repeat of the last game) may add to ONE way of splitting four players.
+ * It is below half of one rating point (SKILL / 2 = 12.5), so a split that is at least half a point better balanced ALWAYS wins. Without a
+ * ceiling the counts grew with every game, and on a long night with a small group repeating a partnership cost more than 5 points of
+ * imbalance: both 5.0s were put against both 2.5s while a perfectly even split existed.
+ */
+export const MAX_VARIETY = 12
 
 /**
  * How far apart the strongest and weakest player in this group are. Added to the cost of a group so that, among players who are
@@ -27,17 +34,19 @@ export function skillGroupPenalty(set: Unit[]): number {
 
 /** Cost of one way to split units into two sides: balance the combined ratings, with variety as a lesser aim. Lower is better. */
 export function skillSplitCost(counts: Counts, A: Unit[], B: Unit[], format: Format, ctx: SplitContext): number {
-  let cost = 0
+  let variety = 0
   if (format === 'doubles') {
-    cost += PARTNER * (counts.partner.get(pairKey(A[0].ids[0], A[1].ids[0])) ?? 0)
-    cost += PARTNER * (counts.partner.get(pairKey(B[0].ids[0], B[1].ids[0])) ?? 0)
-    cost += SKILL_REPEAT_PARTNER_PENALTY * repeatedPartners(ctx.prevPartner, A, B)
+    variety += PARTNER * (counts.partner.get(pairKey(A[0].ids[0], A[1].ids[0])) ?? 0)
+    variety += PARTNER * (counts.partner.get(pairKey(B[0].ids[0], B[1].ids[0])) ?? 0)
+    variety += SKILL_REPEAT_PARTNER_PENALTY * repeatedPartners(ctx.prevPartner, A, B)
   }
   const aIds = A.flatMap((u) => u.ids)
   const bIds = B.flatMap((u) => u.ids)
-  for (const x of aIds) for (const y of bIds) cost += OPP * (counts.opp.get(pairKey(x, y)) ?? 0)
+  for (const x of aIds) for (const y of bIds) variety += OPP * (counts.opp.get(pairKey(x, y)) ?? 0)
   const la = A.reduce((n, u) => n + u.level, 0)
   const lb = B.reduce((n, u) => n + u.level, 0)
-  cost += SKILL * Math.abs(la - lb)
-  return cost + jitter(ctx, aIds, bIds)
+  // Balance first. Variety is squeezed into [0, MAX_VARIETY) instead of cut off at a ceiling, so it can still tell two splits apart (a hard
+  // ceiling made every split look equally repeated once a small group had played a while) but can never outweigh half a rating point.
+  const squeezed = MAX_VARIETY * (1 - 1 / (1 + variety / MAX_VARIETY))
+  return SKILL * Math.abs(la - lb) + squeezed + jitter(ctx, aIds, bIds)
 }

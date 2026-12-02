@@ -113,9 +113,23 @@ function adoptFromOtherTab() {
   changes++ // what is on screen was replaced: a pending "Undo this result" or "Undo the last restore" no longer describes it
   subs.forEach((f) => f())
 }
+/**
+ * The other tab saves the session first and its undo history right after, and the browser reports each write separately. Reading both when the
+ * session arrives found the OLD history, and the history's own report was ignored, so Undo here restored a snapshot from before the other tab's
+ * game and lost it. So when the history arrives, take it (in memory only, and only for the session on screen).
+ */
+function adoptUndoFromOtherTab() {
+  const un = loadUndo()
+  if (un.sessionId !== data.activeId) return
+  undoStore = un
+  data = { ...data, undo: undoStore.stack.length }
+  subs.forEach((f) => f())
+}
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (e) => {
-    if (e.storageArea === localStorage && (e.key === KEY || e.key === null)) adoptFromOtherTab()
+    if (e.storageArea !== localStorage) return
+    if (e.key === KEY || e.key === null) adoptFromOtherTab()
+    else if (e.key === UNDO_KEY) adoptUndoFromOtherTab()
   })
 }
 

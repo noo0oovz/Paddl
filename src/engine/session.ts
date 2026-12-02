@@ -302,6 +302,23 @@ function release(d: Session, id: string) {
 }
 
 export function setStatus(s: Session, id: string, status: Player['status']): Session {
+  // A fixed team plays as one unit: it cannot play with one member missing. So a break, a return or leaving applies to BOTH of its players.
+  // (Applying it to one left the partner marked "active" but never scheduled, waiting in no line, counted as playing on the Board.)
+  if (s.config.format === 'teams') {
+    const team = s.teams.find((x) => x.playerIds.includes(id))
+    if (team) {
+      const others = team.playerIds.filter((pid) => pid !== id)
+      if (others.length && others.some((pid) => s.players.find((p) => p.id === pid)?.status !== status)) {
+        let next = setStatusOne(s, id, status)
+        for (const pid of others) next = setStatusOne(next, pid, status)
+        return next
+      }
+    }
+  }
+  return setStatusOne(s, id, status)
+}
+
+function setStatusOne(s: Session, id: string, status: Player['status']): Session {
   return mutate(s, (d) => {
     const p = d.players.find((x) => x.id === id)
     if (!p || p.status === status) return

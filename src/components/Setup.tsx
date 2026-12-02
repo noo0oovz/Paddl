@@ -7,7 +7,7 @@ import { Segmented, Stepper, Toggle } from './ui'
 import ThemeSwitch from './ThemeSwitch'
 import { isEnter } from '../lib/util'
 
-const LEVELS = [2.5, 3, 3.5, 4, 4.5, 5]
+const LEVELS = [2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5]
 
 function parseNames(text: string): string[] {
   return text.split(/[\n,;]+/).map((x) => x.trim().replace(/\s+/g, ' ')).filter(Boolean)

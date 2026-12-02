@@ -3,6 +3,7 @@ import { ArrowLeft, ChevronDown, Download, FileSpreadsheet, Share2, Sparkles, Tr
 import type { Session } from '../engine/types'
 import { nameOf, ordinal, podiumOf, standings, summarize, tieNote } from '../engine/stats'
 import { awards, highlightsNotInAwards, awardsByName, type Award } from '../engine/insights'
+import { isScoredSession } from '../engine/ranking'
 import { download, fileName, canShareFile, renderPng, shareImage } from '../lib/exportImage'
 import { fmtDate, fmtDuration, fmtTime, join, plural } from '../lib/util'
 import { reopenSession } from '../engine/session'
@@ -144,7 +145,7 @@ export const ShareCard = forwardRef<HTMLDivElement, { s: Session; part: Part }>(
                   <th style={{ padding: '4px 6px' }}>W</th>
                   <th style={{ padding: '4px 6px' }}>L</th>
                   <th style={{ padding: '4px 6px' }}>WIN %</th>
-                  <th style={{ padding: '4px 6px' }}>{rows.some((r) => r.pf + r.pa > 0) ? '+/−' : 'AWARDS'}</th>
+                  <th style={{ padding: '4px 6px' }}>{isScoredSession(s.matches) ? '+/−' : 'AWARDS'}</th>
                 </tr>
               </thead>
               <tbody>
@@ -155,7 +156,7 @@ export const ShareCard = forwardRef<HTMLDivElement, { s: Session; part: Part }>(
                     <td style={{ padding: '8px 6px' }}>{r.wins}</td>
                     <td style={{ padding: '8px 6px' }}>{r.losses}</td>
                     <td style={{ padding: '8px 6px' }}>{r.wins + r.losses ? `${Math.round(r.winPct * 100)}%` : '–'}</td>
-                    {rows.some((x) => x.pf + x.pa > 0) ? (
+                    {isScoredSession(s.matches) ? (
                       <td style={{ padding: '8px 6px', color: r.diff > 0 ? C.green : r.diff < 0 ? '#dc2626' : C.mute, fontWeight: 600 }}>{r.pf + r.pa ? (r.diff > 0 ? `+${r.diff}` : r.diff) : '–'}</td>
                     ) : (
                       <td style={{ padding: '8px 6px', whiteSpace: 'nowrap' }}>{(badges.get(r.name) ?? []).map((a) => a.emoji).join(' ')}</td>

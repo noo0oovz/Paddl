@@ -275,11 +275,11 @@ export default function Board({ s, onClose }: { s: Session; onClose: () => void 
                           <span>{i === 0 ? 'UP NEXT' : `THEN #${i + 1}`}</span>
                           {t && <span className="text-amber-300">⏱ {t}</span>}
                         </div>
-                        <div className="text-2xl font-extrabold leading-tight">{join(m.a.map((id) => nameOf(s, id)))}</div>
+                        <div className="text-2xl font-extrabold leading-tight [overflow-wrap:anywhere]">{join(m.a.map((id) => nameOf(s, id)))}</div>
                         {m.b ? (
                           <>
                             <div className="my-1 flex"><Vs /></div>
-                            <div className="text-2xl font-extrabold leading-tight">{join(m.b.map((id) => nameOf(s, id)))}</div>
+                            <div className="text-2xl font-extrabold leading-tight [overflow-wrap:anywhere]">{join(m.b.map((id) => nameOf(s, id)))}</div>
                           </>
                         ) : (
                           <div className="text-base text-slate-400">challenging the winners</div>
@@ -299,7 +299,7 @@ export default function Board({ s, onClose }: { s: Session; onClose: () => void 
                     const t = etaText(eta.get(u.ids[0]))
                     const w = waitText(groupWaitMs(s, u.ids, now))
                     return (
-                      <span key={u.key} className={`rounded-full border px-4 py-2 text-lg font-semibold ${longest?.index === i ? 'border-accent/70 bg-accent/10' : 'border-white/10 bg-white/5'}`}>
+                      <span key={u.key} className={`max-w-full rounded-full border px-4 py-2 text-lg font-semibold [overflow-wrap:anywhere] ${longest?.index === i ? 'border-accent/70 bg-accent/10' : 'border-white/10 bg-white/5'}`}>
                         {u.ids.map((id) => nameOf(s, id)).join(' & ')}
                         {w && <span className="ml-2 text-sm font-medium text-slate-300">{w}</span>}
                         {t && <span className="ml-2 text-sm font-medium text-slate-400">{t}</span>}

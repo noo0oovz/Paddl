@@ -38,8 +38,9 @@ export function fairSplitCost(counts: Counts, A: Unit[], B: Unit[], format: Form
   if (format === 'doubles') {
     cost += w.partner * pen(counts.partner.get(pairKey(A[0].ids[0], A[1].ids[0])) ?? 0)
     cost += w.partner * pen(counts.partner.get(pairKey(B[0].ids[0], B[1].ids[0])) ?? 0)
-    // Fair rotation only: do not put the same two together again straight after they just partnered, if another split exists.
-    if (withRepeat && ctx.mode === 'fair') cost += REPEAT_PARTNER_PENALTY * repeatedPartners(ctx.prevPartner, A, B)
+    // Fair rotation and Mystery mix (which promises a surprise every game): do not put the same two together again straight after they just
+    // partnered, if another split exists. Round robin aims for even coverage over the night instead, so it is left out.
+    if (withRepeat && (ctx.mode === 'fair' || ctx.mode === 'mystery')) cost += REPEAT_PARTNER_PENALTY * repeatedPartners(ctx.prevPartner, A, B)
   }
   const aIds = A.flatMap((u) => u.ids)
   const bIds = B.flatMap((u) => u.ids)

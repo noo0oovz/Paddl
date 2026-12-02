@@ -28,7 +28,8 @@ export default function Standings({ s }: { s: Session }) {
   const rows = standings(s)
   const labels = placeLabels(rows)
   const note = s.matches.length > 0 ? tieNote(rows) : null
-  const scored = rows.some((r) => r.pf + r.pa > 0)
+  // the +/- column is shown when points are part of the ranking (every finished game has a score); otherwise the awards are shown instead
+  const scored = isScoredSession(s.matches)
   const badges = awardsByName(s)
   if (!s.players.length) return <Empty scene="players" title="No players yet" hint="Open Courts, then Players, to add some." />
   const played = s.matches.length > 0

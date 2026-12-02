@@ -19,7 +19,7 @@ export default function ThemeSwitch({ compact = false, fill = false }: { compact
           aria-label={`${o.label} theme`}
           title={`${o.label} theme`}
           onClick={() => setTheme(o.id)}
-          className={`flex min-h-9 min-w-0 flex-1 items-center justify-center gap-1 rounded-lg px-1.5 text-xs font-semibold transition ${
+          className={`flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1 rounded-lg px-1.5 text-xs font-semibold transition ${
             pref === o.id ? 'bg-white text-green-700 shadow-sm dark:bg-accent dark:text-accent-ink' : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100'
           }`}
         >

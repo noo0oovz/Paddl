@@ -278,7 +278,9 @@ describe('4. Fair Play does not use wins or losses', () => {
         }
         expect(x.s.matches.map((m) => m.winner).join()).not.toBe(y.s.matches.map((m) => m.winner).join())
         expect(x.s.players.some((p) => winsIndep(x.s, p.id) !== winsIndep(y.s, p.id)), `${where}: someone's record differs`).toBe(true)
-        expect(playerStandings(x.s).map((r) => r.wins).join()).not.toBe(playerStandings(y.s).map((r) => r.wins).join())
+        // each player's wins, listed in a fixed order (by name), so a night that merely mirrors the other's totals still counts as different
+        const winsByName = (t: Session) => Object.fromEntries(playerStandings(t).map((r) => [r.name, r.wins]))
+        expect(JSON.stringify(Object.entries(winsByName(x.s)).sort())).not.toBe(JSON.stringify(Object.entries(winsByName(y.s)).sort()))
         // the matches, side by side
         expect(y.s.matches.length).toBe(x.s.matches.length)
         x.s.matches.forEach((m, i) => {
@@ -819,13 +821,14 @@ describe('11. Fair Play code cannot see ratings (structural)', () => {
       if (f === 'skillBalanced.ts') expect(lines.length, 'skillBalanced reads levels').toBeGreaterThan(0)
       else if (f === 'queue.ts') {
         expect(lines.length).toBeGreaterThan(0)
-        for (const l of lines) expect(l, `queue.ts line outside the rated guard: ${l.trim()}`).toMatch(/rated \?/)
+        for (const l of lines) expect(l, `queue.ts line outside the rated guard: ${l.trim()}`).toMatch(/(rated|ratingsInUse\(s\)) \?/)
       } else if (f === 'matchingShared.ts') expect(lines.length).toBe(1)
       else expect(lines, `${f} must not read levels`).toEqual([])
     }
-    // the guard itself: `rated` is true only for Skill balanced
+    // the guard itself: ratings are in use only for Skill balanced, decided in exactly ONE place that everything else asks
     const q = code('queue.ts')
-    expect([...q.matchAll(/const rated = (.*)/g)].map((m) => m[1].trim())).toEqual(["s.config.mode === 'skill'"])
+    expect([...q.matchAll(/const ratingsInUse = \(s: Session\): boolean => (.*)/g)].map((m) => m[1].trim())).toEqual(["s.config.mode === 'skill'"])
+    expect([...q.matchAll(/const rated = (.*)/g)].map((m) => m[1].trim()), 'availableUnits must ask the one helper').toEqual(['ratingsInUse(s)'])
   })
 
   it('availableUnits hands out level 0 in every non-skill mode and the real level only in Skill balanced', () => {

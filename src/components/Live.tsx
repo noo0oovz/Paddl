@@ -3,7 +3,7 @@ import { ArrowDownToLine, Megaphone, Settings2, Trash2, ArrowUpToLine, Ban, Cloc
 import { COURT_TAGS, type Court, type CourtTag, type Session } from '../engine/types'
 import { previewQueue, waitingUnits, unitsNeeded } from '../engine/queue'
 import { countMatches, playedOf, nameOf } from '../engine/stats'
-import { etaIn, etaText, groupWaitMs, longestWait, queueEta, rivalryFor, streakCall, waitText } from '../engine/insights'
+import { etaIn, etaText, groupWaitMs, longestWait, queueEta, rivalryFor, streakCall, streakHolders, waitText } from '../engine/insights'
 import { TIME_MARK_MIN, chime, setSound, useSound } from '../lib/cues'
 import Board from './Board'
 import { useConfirm } from './Confirm'
@@ -249,7 +249,7 @@ function RenameSheet({ s, id, onClose }: { s: Session; id: string; onClose: () =
   const input = useRef<HTMLInputElement>(null)
   useEffect(() => { input.current?.select() }, [])
   if (!p) return null
-  const clean = text.trim().replace(/s+/g, ' ')
+  const clean = text.trim().replace(/\s+/g, ' ')
   const same = clean === p.name
   const taken = !same && !!clean && nameTaken(s, clean, p.id)
   const problem = !clean ? 'A name cannot be empty.' : taken ? `${clean} is already in this session.` : null
@@ -299,7 +299,7 @@ function CourtCard({ s, c, now, speaking, onAnnounce, onScore, onSub, onRemix, o
       <div className="relative flex items-center justify-between border-b border-slate-200 bg-slate-900 px-4 py-2.5 text-white dark:border-white/10 dark:bg-white/[0.04]">
         <span aria-hidden className="absolute inset-x-0 top-0 h-1 bg-white/10" />
         <span aria-hidden title={m ? `${Math.floor(mins)} min on court` : undefined} className={`absolute top-0 left-0 h-1 transition-[width] duration-1000 ${barColor}`} style={{ width: `${pct}%` }} />
-        <h2 className="font-bold">{c.name}</h2>
+        <h2 className="font-bold whitespace-nowrap">{c.name}</h2>
         <button onClick={onTags} className="hit ml-2 grid h-8 w-8 place-items-center rounded-full bg-white/15 hover:bg-white/25" aria-label={`${c.name} settings`} title="Court settings: badges and remove"><Settings2 size={15} /></button>
         {m && (
           <button
@@ -333,7 +333,7 @@ function CourtCard({ s, c, now, speaking, onAnnounce, onScore, onSub, onRemix, o
         <div className="p-3">
           {/* The court: far half on top, the net, then the near half. Partners stand in the left and right service courts. */}
           <div className="overflow-hidden rounded-2xl border border-slate-200 shadow-inner dark:border-white/10" role="group" aria-label={`${c.name} court`}>
-            <Half s={s} ids={m.a} side="far" king={winners && m.streak > 0} onSub={onSub} />
+            <Half s={s} ids={m.a} side="far" kings={winners && m.streak > 0 ? streakHolders(m) : undefined} onSub={onSub} />
             <div className="relative z-10 flex items-center gap-2 bg-slate-900 px-3 py-1.5 text-[10px] font-black tracking-[0.3em] text-slate-300 dark:bg-black/60" aria-hidden>
               <span className="h-px flex-1 bg-[repeating-linear-gradient(90deg,#8a97b1_0_3px,transparent_3px_7px)]" />
               <Vs />
@@ -350,9 +350,9 @@ function CourtCard({ s, c, now, speaking, onAnnounce, onScore, onSub, onRemix, o
             </button>
           </div>
           {riv && <p className="mt-3 rounded-xl bg-sky-100 px-3 py-1.5 text-center text-sm font-semibold text-sky-800 dark:bg-sky-950 dark:text-sky-300">{riv.text}</p>}
-          <div className="mt-3 flex gap-2">
+          <div className="mt-3 flex flex-wrap gap-2">
             <button className="btn-soft hit flex-1 !min-h-9" onClick={onScore} title="Enter the score, or mark no contest / cancel">Score…</button>
-            <button className="btn-soft hit flex-1 !min-h-9" onClick={onRemix} title="Reshuffle this game: the four on court go back to the line and a different four are picked" aria-label={`Remix ${c.name}`}>
+            <button className="btn-soft hit flex-1 !min-h-9 whitespace-nowrap" onClick={onRemix} title="Reshuffle this game: the four on court go back to the line and a different four are picked" aria-label={`Remix ${c.name}`}>
               <Shuffle size={16} /> Reshuffle
             </button>
           </div>
@@ -374,7 +374,7 @@ function CourtCard({ s, c, now, speaking, onAnnounce, onScore, onSub, onRemix, o
 }
 
 /** One team's half of the court: grass-green surface, white lines, partners in the left and right service courts. */
-function Half({ s, ids, side, king, onSub }: { s: Session; ids: string[]; side: 'near' | 'far'; king?: boolean; onSub: (id: string) => void }) {
+function Half({ s, ids, side, kings, onSub }: { s: Session; ids: string[]; side: 'near' | 'far'; kings?: string[]; onSub: (id: string) => void }) {
   return (
     <div className="relative bg-gradient-to-b from-emerald-600 to-emerald-700 text-white dark:from-emerald-700 dark:to-emerald-800">
       <HalfCourt side={side} className="pointer-events-none absolute inset-0 h-full w-full text-white/70" />
@@ -385,7 +385,7 @@ function Half({ s, ids, side, king, onSub }: { s: Session; ids: string[]; side: 
             onClick={() => onSub(id)}
             title="Tap to swap this player"
             className={`mx-2 truncate rounded-xl px-2 py-2.5 text-center text-base font-black tracking-tight shadow-lg backdrop-blur-sm transition active:scale-95 ${
-              king ? 'bg-amber-300 text-amber-950 ring-2 ring-amber-100/80' : 'bg-slate-950/70 text-white ring-1 ring-white/25 hover:bg-slate-950/85'
+              kings?.includes(id) ? 'bg-amber-300 text-amber-950 ring-2 ring-amber-100/80' : 'bg-slate-950/70 text-white ring-1 ring-white/25 hover:bg-slate-950/85'
             }`}
           >
             {nameOf(s, id)}
@@ -497,7 +497,7 @@ function SubSheet({ s, courtId, outId, onClose }: { s: Session; courtId: string;
         )}
         <div className="flex gap-2 border-t border-slate-200 pt-3 dark:border-slate-800">
           <button className="btn-soft flex-1" onClick={() => { updateActive((x) => setStatus(x, outId, 'resting')); onClose() }}><Moon size={16} /> Take a break</button>
-          <button className="btn-ghost flex-1 text-red-600" onClick={() => ask({ title: `${nameOf(s, outId)} is leaving?`, body: 'They are taken off the court and out of the queue. Their results stay.', confirmLabel: 'They left', danger: true, onConfirm: () => { updateActive((x) => setStatus(x, outId, 'left')); onClose() } })}>Left</button>
+          <button className="btn-ghost flex-1 text-red-600" onClick={() => ask({ title: s.config.format === 'teams' ? `${s.teams.find((tm) => tm.playerIds.includes(outId))?.name ?? nameOf(s, outId)} are leaving?` : `${nameOf(s, outId)} is leaving?`, body: s.config.format === 'teams' ? 'The whole team is taken off the court and out of the queue. Their results stay.' : 'They are taken off the court and out of the queue. Their results stay.', confirmLabel: 'They left', danger: true, onConfirm: () => { updateActive((x) => setStatus(x, outId, 'left')); onClose() } })}>Left</button>
         </div>
       </div>
     </Sheet>
@@ -602,8 +602,8 @@ function PeopleSheet({ s, onClose }: { s: Session; onClose: () => void }) {
         <div>
           <div className="label">{teams ? 'Add a late team' : 'Add a late player'}</div>
           <div className="flex gap-2">
-            <input className="input" placeholder={teams ? 'Player 1' : 'Name'} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => isEnter(e) && add()} />
-            {teams && <input className="input" placeholder="Player 2" value={name2} onChange={(e) => setName2(e.target.value)} onKeyDown={(e) => isEnter(e) && add()} />}
+            <input className="input" placeholder={teams ? 'Player 1' : 'Name'} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => isEnter(e) && add()} aria-label={teams ? 'Player 1 name' : 'Name of the new player'} />
+            {teams && <input className="input" placeholder="Player 2" value={name2} onChange={(e) => setName2(e.target.value)} onKeyDown={(e) => isEnter(e) && add()} aria-label="Player 2 name" />}
             <button className="btn-primary !px-4" onClick={add} disabled={!ready || dupe} aria-label="Add"><UserPlus size={20} /></button>
           </div>
           {dupe && <p className="mt-1 text-xs font-medium text-red-600">That name is already in this session.</p>}
@@ -732,14 +732,14 @@ function TeamBox({ s, ids, onPick, onSwap, canSwap }: { s: Session; ids: string[
   return (
     <div className={`grid gap-1.5 ${ids.length > 1 ? 'grid-cols-[repeat(2,minmax(0,1fr))]' : 'grid-cols-[minmax(0,1fr)]'}`}>
       {ids.map((id) => (
-        <div key={id} className="flex min-h-11 overflow-hidden rounded-xl bg-white shadow-sm dark:bg-slate-800">
-          <button onClick={() => onPick(id)} className="min-w-0 flex-1 truncate px-2 py-2 text-center font-bold" title="More options">
+        <div key={id} className="flex min-h-11 flex-wrap overflow-hidden rounded-xl bg-white shadow-sm dark:bg-slate-800">
+          <button onClick={() => onPick(id)} className="min-w-[5.5rem] flex-1 truncate px-2 py-2 text-center font-bold" title="More options">
             {nameOf(s, id)}
           </button>
           {canSwap && (
             <button
               onClick={() => onSwap(id)}
-              className="grid w-11 shrink-0 place-items-center border-l border-slate-200 text-slate-500 hover:bg-slate-100 hover:text-green-700 dark:border-slate-700 dark:hover:bg-slate-700"
+              className="grid h-11 w-11 shrink-0 grow place-items-center border-l border-t border-slate-200 text-slate-500 hover:bg-slate-100 hover:text-green-700 dark:border-slate-700 dark:hover:bg-slate-700 min-[460px]:grow-0 min-[460px]:border-t-0"
               aria-label={`Swap ${nameOf(s, id)} out`}
               title="Swap out: next in line steps up"
             >
@@ -795,8 +795,9 @@ function WaitSheet({ s, id, onClose }: { s: Session; id: string; onClose: () => 
 
         <div className="flex gap-2 border-t border-slate-200 pt-3 dark:border-slate-800">
           <button className="btn-soft flex-1" onClick={() => done((x) => setStatus(x, id, 'resting'))}><Moon size={16} /> Take a break</button>
-          <button className="btn-ghost flex-1 text-red-600" onClick={() => ask({ title: `${p.name} is leaving?`, body: 'They are taken out of the queue. Their results stay.', confirmLabel: 'They left', danger: true, onConfirm: () => done((x) => setStatus(x, id, 'left')) })}>Left</button>
+          <button className="btn-ghost flex-1 text-red-600" onClick={() => ask({ title: `${teams ? title : p.name} ${teams ? 'are' : 'is'} leaving?`, body: teams ? 'The whole team is taken out of the queue. Their results stay.' : 'They are taken out of the queue. Their results stay.', confirmLabel: 'They left', danger: true, onConfirm: () => done((x) => setStatus(x, id, 'left')) })}>Left</button>
         </div>
+        {teams && <p className="-mt-2 text-xs text-slate-500">A team plays as one, so a break or leaving applies to both players.</p>}
       </div>
     </Sheet>
     {dialog}

@@ -223,7 +223,9 @@ export interface Summary {
   hotStreak: PlayerStat | null
 }
 
-export function summarize(s: Session): Summary {
+export function summarize(session: Session): Summary {
+  // one game per id, the same as the table: a record stored twice must not be counted twice in the totals, the duos or the biggest win
+  const s: Session = { ...session, matches: distinctGames(session.matches) }
   const st = standings(s)
   let biggest: Match | null = null
   let bigMargin = -1
