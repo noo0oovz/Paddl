@@ -56,7 +56,8 @@ export default function Help({ onClose, onTour, onInstall }: { onClose: () => vo
           <p>Nobody extra waiting? Then there is no one to swap in yet: tap a name to make someone play next, or pull a player in.</p>
           <p>To add or remove a court, use <b>Add court</b> under the courts, or tap a court's settings icon to remove it.</p>
           <p><b>Redraw next</b> picks different partners and opponents for the next match from the people already waiting. If everyone waiting has to play, nothing can change.</p>
-          <p><b>Reshuffle</b> (on a court) sends the four on that court back to the line and picks a different four. This is the one that really mixes people up, so use it if matches feel repetitive.</p>
+          <p><b>Reshuffle</b> (on a court) sends the four on that court back to the line and picks a different four. When someone is waiting, this is the one that really mixes people up, so use it if matches feel repetitive.</p>
+          <p><b>Why do the same four keep playing together?</b> When the number of players exactly fills the courts (for example 8 players on 2 courts), nobody is waiting, so each court can only change its teams, not who plays together. Nothing is wrong, there is just nobody to mix in. One spare player is enough to start mixing everyone.</p>
           <p>Tap a name in the <b>Waiting line</b> to make them play next, send them to the back, or pull them into a game right now.</p>
         </Topic>
 

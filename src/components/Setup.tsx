@@ -9,6 +9,17 @@ import { isEnter } from '../lib/util'
 
 const LEVELS = [2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5]
 
+/**
+ * True when the players exactly fill the courts in a mode that promises variety (Round robin, Mystery mix). Nobody is ever waiting then, so each
+ * court's four can only change their teams, never who plays together, and the same groups keep meeting. Fixed teams are not about mixing partners.
+ */
+export function courtsExactlyFull(mode: Mode, format: Format, courts: number, players: number): boolean {
+  if (mode !== 'robin' && mode !== 'mystery') return false
+  if (format === 'teams') return false
+  const perCourt = format === 'singles' ? 2 : 4
+  return players >= perCourt && courts >= 1 && players === perCourt * courts
+}
+
 function parseNames(text: string): string[] {
   return text.split(/[\n,;]+/).map((x) => x.trim().replace(/\s+/g, ' ')).filter(Boolean)
 }
@@ -131,6 +142,9 @@ export default function Setup({ onCancel }: { onCancel: () => void }) {
             <div className="label !mb-0">Courts</div>
             <Stepper label="courts" value={cfg.courts} min={1} max={12} onChange={(n) => set(n < 2 ? { courts: n, challengerCourt: false } : { courts: n })} />
           </div>
+          {courtsExactlyFull(cfg.mode, cfg.format, cfg.courts, allPlayers.length) && (
+            <p role="note" className="-mt-2 text-xs text-slate-500 dark:text-slate-400">With exactly this many players the same groups will keep meeting. One or two extra players lets everyone mix.</p>
+          )}
           <div>
             <div className="label">Play to</div>
             <Segmented<number> value={cfg.target} onChange={(n) => set({ target: n })} options={[11, 15, 21].map((n) => ({ value: n, label: String(n) }))} />

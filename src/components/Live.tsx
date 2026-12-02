@@ -91,7 +91,12 @@ export default function Live({ s }: { s: Session }) {
   function remix(fn: (x: Session) => Session, what: string) {
     const changed = fn(s) !== s
     if (changed) updateActive(fn)
-    flash(changed ? `${what} redrawn.` : `No different match-up is possible for ${what.toLowerCase()} with the players waiting. To mix more, tap Reshuffle on a court game, or add a player.`)
+    // With nobody waiting, a Reshuffle cannot change anything either (the only free players are the four who just finished), so do not send the host there.
+    flash(changed
+      ? `${what} redrawn.`
+      : waitingPlayers === 0
+        ? `No different match-up is possible: everyone who is free has to play. Add a spare player, or bring someone back from a break, to get more variety.`
+        : `No different match-up is possible for ${what.toLowerCase()} with the players waiting. To mix more, tap Reshuffle on a court game, or add a player.`)
   }
 
   /** One tap: send a player out of the next match to the back of the line; the next in line steps up. */
