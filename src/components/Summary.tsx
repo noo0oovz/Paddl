@@ -64,7 +64,7 @@ export const RecapCard = forwardRef<HTMLDivElement, { s: Session }>(function Rec
     ['🔥', sum.hotStreak ? String(sum.hotStreak.longestStreak) : '–', 'BEST STREAK'],
   ]
   return (
-    <div ref={ref} style={{ width: 720, background: '#ffffff', color: C.ink, fontFamily: 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif' }}>
+    <div ref={ref} style={{ width: 720, whiteSpace: 'normal', background: '#ffffff', color: C.ink, fontFamily: 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif' }}>
       <div style={{ background: HEADER_BG, color: '#fff', padding: '28px 32px 24px', borderBottom: `3px solid ${C.lime}` }}>
         <div style={{ fontSize: 13, fontWeight: 800, letterSpacing: 2.5, color: C.lime }}>PADDL · SESSION RECAP</div>
         <div style={{ fontSize: 36, fontWeight: 800, marginTop: 6, lineHeight: 1.15 }}>{s.name}</div>
@@ -133,7 +133,9 @@ export const ShareCard = forwardRef<HTMLDivElement, { s: Session; part: Part }>(
   const history = [...s.matches].sort((a, b) => a.seq - b.seq)
   const info = PARTS.find((p) => p.id === part)!
   return (
-    <div ref={ref} style={{ width: 720, background: '#ffffff', color: C.ink, fontFamily: 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif' }}>
+    // whiteSpace: the cards sit inside an sr-only box while the preview is closed, and sr-only sets nowrap, which is inherited: without this the
+    // footnote under the table ran off the right edge of the saved picture.
+    <div ref={ref} style={{ width: 720, whiteSpace: 'normal', background: '#ffffff', color: C.ink, fontFamily: 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif' }}>
       <Frame s={s} title={info.title}>
         {part === 'standings' && (
           <>
