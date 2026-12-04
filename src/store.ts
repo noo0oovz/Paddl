@@ -18,6 +18,8 @@ interface Data {
 const KEY = 'paddl:v1'
 const UNDO_KEY = 'paddl:undo:v1'
 const UNDO_LIMIT = 30
+/** About 400 KB of undo history at most (characters), however long the night. */
+const UNDO_BUDGET = 400_000
 
 interface UndoStore {
   sessionId: string | null
@@ -38,6 +40,7 @@ function loadUndo(): UndoStore {
 }
 
 const DAMAGED_KEY = 'paddl:damaged'
+const UNREADABLE_KEY = 'paddl:unreadable'
 
 /** How many saved sessions were set aside at startup because they were damaged (shown once so the host knows). */
 export let damagedAtStartup = 0
@@ -56,8 +59,11 @@ function load(): Omit<Data, 'undo' | 'saved'> {
         if (bad.length) {
           damagedAtStartup = bad.length
           try {
-            const prev = JSON.parse(localStorage.getItem(DAMAGED_KEY) || '[]')
-            localStorage.setItem(DAMAGED_KEY, JSON.stringify([...(Array.isArray(prev) ? prev : []), ...bad].slice(-20)))
+            const prev: unknown[] = (() => { const p = JSON.parse(localStorage.getItem(DAMAGED_KEY) || '[]'); return Array.isArray(p) ? p : [] })()
+            // the same damaged session can be seen again on a later launch: keep one copy of each, so older set-aside data is not pushed out of the 20 slots
+            const seen = new Set(prev.map((x) => JSON.stringify(x)))
+            const fresh = bad.filter((x) => !seen.has(JSON.stringify(x)))
+            if (fresh.length) localStorage.setItem(DAMAGED_KEY, JSON.stringify([...prev, ...fresh].slice(-20)))
           } catch {
             /* storage full: the damaged data is dropped from view but this is the best that can be done */
           }
@@ -65,11 +71,24 @@ function load(): Omit<Data, 'undo' | 'saved'> {
         const active = typeof d.activeId === 'string' && good.some((s) => s.id === d.activeId) ? d.activeId : null
         return { sessions: good, activeId: active, roster: Array.isArray(d.roster) ? d.roster.filter((r: unknown) => typeof r === 'object' && r !== null && typeof (r as RosterEntry).name === 'string') : [] }
       }
+      keepUnreadable() // valid JSON, but not a Paddl save (no list of sessions)
     }
   } catch {
-    /* corrupt or unavailable storage: start fresh */
+    // The saved text exists but cannot be read (cut off, or not what Paddl wrote). Starting fresh is right, but the very next save would overwrite it
+    // for good. Keep the raw text first, so the host (or a helper) can still recover the games, and tell the host.
+    keepUnreadable()
   }
   return { sessions: [], activeId: null, roster: [] }
+}
+
+/** Set the unreadable saved text aside under its own key (never overwritten by a save) and count it so the screen can say so. */
+function keepUnreadable() {
+  try {
+    const raw = localStorage.getItem(KEY)
+    if (!raw) return
+    localStorage.setItem(UNREADABLE_KEY, JSON.stringify({ at: Date.now(), text: raw }))
+    damagedAtStartup = Math.max(damagedAtStartup, 1)
+  } catch { /* storage is full or blocked: nothing more can be done */ }
 }
 
 const initial = load()
@@ -87,12 +106,23 @@ function persist(): boolean {
     localStorage.setItem(UNDO_KEY, JSON.stringify(undoStore))
     return true
   } catch {
-    // Storage full or blocked. The undo history is the biggest part, so shed it and retry once.
+    // Storage full or blocked. The games matter, the undo history is a convenience (and by far the biggest part: 30 full copies of the night),
+    // so FREE its space FIRST and then write the games. Writing the games first (as this used to) failed for good once the old history sat in the
+    // way: every later game was lost on reload while the screen kept showing it.
     try {
-      undoStore = { ...undoStore, stack: undoStore.stack.slice(-5) }
+      try { localStorage.removeItem(UNDO_KEY) } catch { /* nothing to free */ }
       const { sessions, activeId, roster } = data
       localStorage.setItem(KEY, JSON.stringify({ sessions, activeId, roster }))
-      localStorage.removeItem(UNDO_KEY)
+      // The games are safe. Keep as much history as still fits: a few steps first, then none.
+      for (const keep of [5, 1]) {
+        try {
+          undoStore = { ...undoStore, stack: undoStore.stack.slice(-keep) }
+          localStorage.setItem(UNDO_KEY, JSON.stringify(undoStore))
+          return true
+        } catch { /* try fewer steps */ }
+      }
+      undoStore = { ...undoStore, stack: [] }
+      data = { ...data, undo: 0 }
       return true
     } catch {
       return false
@@ -202,9 +232,17 @@ export function updateActive(fn: (s: Session) => Session): boolean {
   if (!cur) return false
   const next = fn(cur)
   if (next === cur) return false
+  const before = JSON.stringify(cur)
+  // An edit that wrote the very same values (History: Save score with the numbers already there) is not a change: it must not add an Undo step, because
+  // pressing Undo would then visibly do nothing, and a few of these would push real history out of the 30 steps.
+  if (JSON.stringify(next) === before) return false
   if (undoStore.sessionId !== cur.id) resetUndo(cur.id)
-  undoStore.stack.push(JSON.stringify(cur))
+  undoStore.stack.push(before)
   if (undoStore.stack.length > UNDO_LIMIT) undoStore.stack.shift()
+  // Each step is a whole copy of the night, so on a very long night 30 of them are megabytes (2 MB at 400 games) and crowd out the games themselves in the
+  // device's small storage. Keep the newest steps within a budget; the latest one always stays, so a single Undo always works.
+  let bytes = undoStore.stack.reduce((n, x) => n + x.length, 0)
+  while (undoStore.stack.length > 1 && bytes > UNDO_BUDGET) bytes -= undoStore.stack.shift()!.length
   changes++
   commit({ sessions: data.sessions.map((s) => (s.id === cur.id ? next : s)) })
   return true

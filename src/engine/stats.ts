@@ -146,6 +146,34 @@ export function tieNote(rows: PlayerStat[]): string | null {
 }
 
 /**
+ * Plain-language reasons for the order of players who have the SAME wins and the SAME win %. A reader sees "2-4, 2-4, 2-4" and wonders why one is
+ * above another: the answer is the game(s) they played against each other. Each line names a neighbouring pair and the game that put one ahead
+ * ("Jian is ahead of Luigi: Jian and partner beat Luigi in game 16"). Neighbours that share a place get no line (nothing separates them). Only the
+ * pairs who actually met on opposite sides are explained; an order that came from a head-to-head tally across several players says so in general.
+ */
+export function tieReasons(s: Session, rows: PlayerStat[]): string[] {
+  if (s.config.format === 'teams') return []
+  const places = placesOf(rows)
+  const games = distinctGames(s.matches).filter((m) => m.winner !== null)
+  const gameNo = new Map(games.map((m) => [m.id, m.seq]))
+  const out: string[] = []
+  for (let i = 0; i + 1 < rows.length; i++) {
+    const hi = rows[i], lo = rows[i + 1]
+    if (places[i] === places[i + 1]) continue
+    if (hi.wins !== lo.wins || hi.wins + hi.losses !== lo.wins + lo.losses || hi.wins + hi.losses === 0) continue // not level on wins and win %
+    if (!hi.byH2h) continue
+    const met = games.filter((m) => (m.a.includes(hi.id) && m.b.includes(lo.id)) || (m.b.includes(hi.id) && m.a.includes(lo.id)))
+    const beat = met.filter((m) => (m.winner === 'a') === m.a.includes(hi.id))
+    const lost = met.filter((m) => !beat.includes(m))
+    const nums = (g: Match[]) => g.map((m) => `game ${gameNo.get(m.id) ?? m.seq}`).join(', ')
+    if (beat.length && !lost.length) out.push(`${hi.name} is ahead of ${lo.name}: ${hi.name} won when they played each other (${nums(beat)}).`)
+    else if (met.length) out.push(`${hi.name} is ahead of ${lo.name}: head-to-head against the others on the same record (they met in ${nums(met)}).`)
+    else out.push(`${hi.name} is ahead of ${lo.name}: they never played each other, so the head-to-head record against the others on the same record decided it.`)
+  }
+  return out
+}
+
+/**
  * Who stands on the podium: everyone in the top three PLACES who has won a game, so a tie for 2nd shows every player
  * tied for 2nd (and nobody is called 3rd). At most 5 are shown, so a big tie cannot take over the page.
  */

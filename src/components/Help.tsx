@@ -17,7 +17,7 @@ function Topic({ emoji, title, children, open: initial = false }: { emoji: strin
   )
 }
 
-const li = 'flex gap-2'
+const li = 'pl-6 -indent-6'
 
 /** How-to guide. Plain language, one topic per thing a host will wonder about. */
 export default function Help({ onClose, onTour, onInstall }: { onClose: () => void; onTour?: () => void; onInstall?: () => void }) {
@@ -30,10 +30,10 @@ export default function Help({ onClose, onTour, onInstall }: { onClose: () => vo
 
         <Topic emoji="🚀" title="Quick start" open>
           <ol className="space-y-1.5">
-            <li className={li}><b>1.</b> Tap <b>New session</b>, type or paste your players (one per line), and pick how many courts you have.</li>
-            <li className={li}><b>2.</b> Tap <b>Start session</b>. Paddl puts the first players on the courts and lines up the next match.</li>
-            <li className={li}><b>3.</b> When a game ends, tap the <b>“… won”</b> button for the winning team. The next game starts on its own.</li>
-            <li className={li}><b>4.</b> At the end tap <b>End</b>. You get final standings, games played, match history and images to share.</li>
+            <li className={li}><b className="inline-block w-6 indent-0">1.</b> Tap <b>New session</b>, type or paste your players (one per line), and pick how many courts you have.</li>
+            <li className={li}><b className="inline-block w-6 indent-0">2.</b> Tap <b>Start session</b>. Paddl puts the first players on the courts and lines up the next match.</li>
+            <li className={li}><b className="inline-block w-6 indent-0">3.</b> When a game ends, tap the <b>“… won”</b> button for the winning team. The next game starts on its own.</li>
+            <li className={li}><b className="inline-block w-6 indent-0">4.</b> At the end tap <b>End</b>. You get final standings, games played, match history and images to share.</li>
           </ol>
         </Topic>
 
@@ -57,7 +57,7 @@ export default function Help({ onClose, onTour, onInstall }: { onClose: () => vo
           <p>To add or remove a court, use <b>Add court</b> under the courts, or tap a court's settings icon to remove it.</p>
           <p><b>Redraw next</b> picks different partners and opponents for the next match from the people already waiting. If everyone waiting has to play, nothing can change.</p>
           <p><b>Reshuffle</b> (on a court) sends the four on that court back to the line and picks a different four. When someone is waiting, this is the one that really mixes people up, so use it if matches feel repetitive.</p>
-          <p><b>Why do the same four keep playing together?</b> When the number of players exactly fills the courts (for example 8 players on 2 courts), nobody is waiting, so each court can only change its teams, not who plays together. Nothing is wrong, there is just nobody to mix in. One spare player is enough to start mixing everyone.</p>
+          <p><b>Why do the same four keep playing together?</b> When the number of players exactly fills the courts (for example 8 players on 2 courts), nobody is waiting, so each court can only change its teams, not who plays together. Nothing is wrong, there is just nobody to mix in. One or two spare players start the mixing; a whole spare group of four does not (12 players on 2 courts still replay the same groups).</p>
           <p>Tap a name in the <b>Waiting line</b> to make them play next, send them to the back, or pull them into a game right now.</p>
         </Topic>
 

@@ -146,7 +146,7 @@ export default function Board({ s, onClose }: { s: Session; onClose: () => void 
   return (
     <div ref={boardRef} className="board-scroll fixed inset-x-0 top-0 z-[60] overflow-y-auto overscroll-contain bg-[#0a0c12] p-4 text-white sm:p-6" style={{ height: '100dvh', touchAction: 'pan-y', WebkitOverflowScrolling: 'touch' }} role="dialog" aria-modal="true" aria-label="Court board">
       <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 bg-[radial-gradient(50rem_30rem_at_8%_-10%,rgba(247,198,21,0.1),transparent_60%),radial-gradient(46rem_28rem_at_100%_0%,rgba(127,208,255,0.07),transparent_60%),linear-gradient(180deg,#0d1019,#0a0c12_40%,#07090e)]" />
-      <div className="mx-auto max-w-[1600px]">
+      <div className="mx-auto max-w-[1600px] min-[1900px]:max-w-[2300px]">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2 text-[11px] font-semibold tracking-[0.25em] text-accent"><span className="live-dot" /> PADDL · LIVE BOARD</div>
@@ -194,7 +194,7 @@ export default function Board({ s, onClose }: { s: Session; onClose: () => void 
           <p className={`mb-3 text-sm font-medium ${locked ? 'text-amber-300' : 'text-slate-300'}`}>{locked ? '🔒 Locked: touching a team does nothing. Press and hold the lock button to unlock.' : '👆 Press and hold the winning team for 1 second to record the result and start the next match.'}</p>
         )}
 
-        <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
           <div className={`grid grid-cols-[minmax(0,1fr)] gap-4 ${s.courts.length > 1 ? 'md:grid-cols-[repeat(2,minmax(0,1fr))]' : ''}`}>
             {s.courts.map((c) => {
               const m = c.match
@@ -332,14 +332,14 @@ export default function Board({ s, onClose }: { s: Session; onClose: () => void 
 
       {voiceOpen && <VoiceSheet onClose={() => setVoiceOpen(false)} />}
       {nudge && (
-        <div role="status" className="paddl-in fixed inset-x-4 bottom-4 z-[70] mx-auto flex max-w-xl items-center gap-3 rounded-2xl border border-amber-400/50 bg-[#1c120a] px-4 py-3 text-amber-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.15),0_12px_32px_-12px_rgba(0,0,0,0.8)]">
+        <div role="status" className="paddl-in fixed inset-x-4 bottom-32 z-[70] mx-auto flex max-w-xl items-center gap-3 rounded-2xl border border-amber-400/50 bg-[#1c120a] px-4 py-3 text-amber-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.15),0_12px_32px_-12px_rgba(0,0,0,0.8)]">
           <Lock size={20} className="shrink-0" /> <span className="text-base font-semibold">The board is locked. Press and hold the lock button to unlock it.</span>
         </div>
       )}
       {toast && (
         <div key={toast.id} role="status" className="paddl-in fixed inset-x-4 bottom-4 z-[70] mx-auto flex max-w-xl items-center gap-3 rounded-2xl border border-accent/40 bg-[#141620] px-4 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_0_40px_-10px_rgba(247,198,21,0.55)]">
           <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent text-accent-ink"><Check size={18} /></span>
-          <span className="min-w-0 flex-1 truncate text-base font-semibold">🏆 {toast.text}</span>
+          <span className="min-w-0 flex-1 text-base font-semibold [overflow-wrap:anywhere]">🏆 {toast.text}</span>
           <button onClick={doUndo} className="btn-toast !min-h-10 shrink-0 !px-4"><Undo2 size={16} /> Undo</button>
         </div>
       )}

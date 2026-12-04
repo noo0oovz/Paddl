@@ -1,5 +1,5 @@
 import { awardsByName } from '../engine/insights'
-import { placesOf, standings, tieNote, tieSizes } from '../engine/stats'
+import { placesOf, standings, tieNote, tieReasons, tieSizes } from '../engine/stats'
 import type { PlayerStat } from '../engine/stats'
 import type { Session } from '../engine/types'
 import { isScoredSession } from '../engine/ranking'
@@ -29,6 +29,7 @@ export default function Standings({ s }: { s: Session }) {
   const rows = standings(s)
   const labels = placeLabels(rows)
   const note = s.matches.length > 0 ? tieNote(rows) : null
+  const reasons = s.matches.length > 0 ? tieReasons(s, rows) : []
   // the +/- column is shown when points are part of the ranking (every finished game has a score); otherwise the awards are shown instead
   const scored = isScoredSession(s.matches)
   const badges = awardsByName(s)
@@ -77,6 +78,11 @@ export default function Standings({ s }: { s: Session }) {
         <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{[...new Map([...badges.values()].flat().map((a) => [a.id, a])).values()].map((a) => `${a.emoji} ${a.title}`).join('  ·  ')}</p>
       )}
       {note && <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{note}</p>}
+      {reasons.length > 0 && (
+        <ul aria-label="Why level players are in this order" className="mt-1 list-disc space-y-0.5 pl-5 text-xs text-slate-500 dark:text-slate-400">
+          {reasons.map((r) => <li key={r}>{r}</li>)}
+        </ul>
+      )}
       <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Ranked by wins, then win %, then head-to-head{isScoredSession(s.matches) ? ', then points' : ''}. GP = games played.</p>
     </div>
   )

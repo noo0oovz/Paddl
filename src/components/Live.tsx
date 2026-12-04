@@ -15,7 +15,7 @@ import {
 import { validateScore } from '../engine/validate'
 import { changeCount, undoIfUnchanged, updateActive } from '../store'
 import { buzz } from '../lib/haptics'
-import { elapsed, gameIsArmed, isEnter, join, plural, useNow } from '../lib/util'
+import { cut, elapsed, gameIsArmed, isEnter, join, plural, useNow } from '../lib/util'
 import { Empty, Sheet } from './ui'
 import VoiceSheet from './VoiceSheet'
 import { courtCall, upNextCall } from '../lib/announce'
@@ -146,11 +146,11 @@ export default function Live({ s }: { s: Session }) {
         <button
           type="button"
           onClick={() => document.getElementById('next-match')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
-          className="glass-strong sticky top-14 z-10 mb-2 flex w-full items-center gap-2 rounded-2xl px-3.5 py-2.5 text-left text-sm lg:hidden"
+          className="glass-strong sticky top-14 z-10 mb-2 flex w-full items-center gap-2 rounded-2xl px-3 py-2 text-left text-[13px] lg:hidden"
           aria-label="Show the next match"
         >
           <span className="shrink-0 text-xs font-extrabold tracking-wide text-brand uppercase">Up next</span>
-          <span className="min-w-0 flex-1 leading-snug font-semibold [overflow-wrap:anywhere]">
+          <span className="line-clamp-2 min-w-0 flex-1 leading-snug font-medium [overflow-wrap:anywhere]">
             {join(nextUp.a.map((id) => nameOf(s, id)))}{nextUp.b ? ` vs ${join(nextUp.b.map((id) => nameOf(s, id)))}` : ' challenge the winners'}
             {etaText(eta.get(nextUp.a[0])) && <span className="block text-xs font-normal text-slate-500 dark:text-slate-400">{etaText(eta.get(nextUp.a[0]))}</span>}
           </span>
@@ -172,7 +172,12 @@ export default function Live({ s }: { s: Session }) {
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0 space-y-4">
-          {note && <div role="status" className="rounded-2xl border border-emerald-500/30 bg-emerald-100 px-3 py-2 text-sm font-medium text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-300">{note}</div>}
+          {/* A floating message, always on screen: it used to sit at the top of the page, so a tap on Redraw or Swap further down answered out of sight. */}
+          {note && (
+            <div role="status" aria-live="polite" className="paddl-in glass-strong pointer-events-none fixed inset-x-4 bottom-[calc(7.75rem+env(safe-area-inset-bottom))] z-[56] mx-auto max-w-md rounded-2xl !border-emerald-500/40 px-3.5 py-2.5 text-sm leading-snug font-medium text-emerald-700 [overflow-wrap:break-word] md:bottom-6 dark:text-emerald-300">
+              {note}
+            </div>
+          )}
           <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-[repeat(2,minmax(0,1fr))]">
             {s.courts.map((c) => (
               <CourtCard key={`${c.id}:${c.match ? c.match.startedAt : 'idle'}`} s={s} c={c} now={now} speaking={speakingId === c.id} onAnnounce={(text) => announce(c.id, text)} onWin={(side, gid) => { if (!c.match || !gameIsArmed(c.match.startedAt)) return; const ids = side === 'a' ? c.match?.a : c.match?.b; if (updateActive((x) => finishMatch(x, c.id, { winner: side, scoreA: null, scoreB: null, expect: gid }))) { buzz('win'); refocusCourt = c.id; showWon(`${join((ids ?? []).map((id) => nameOf(s, id)))} won on ${c.name}`) } }} onScore={() => setScoring(c.id)} onTags={() => setTagFor(c.id)} onSub={(id) => setSubFor({ court: c.id, id })} onRemix={() => remix((x) => remixCourt(x, c.id), c.name)} />
@@ -185,7 +190,7 @@ export default function Live({ s }: { s: Session }) {
             </button>
             {showHints && <span className="text-xs text-slate-500 dark:text-slate-400">To remove one, tap its <Settings2 size={12} className="inline" /> icon.</span>}
           </div>
-          <NextMatch speaking={speakingId === 'next'} onAnnounce={(text) => announce('next', text)} hints={showHints} s={s} eta={eta} upcoming={upcoming} freeCourts={freeCourts} waiting={waitingPlayers} need={need} onPick={setWaitFor} onSwap={swapNext} onRemix={() => remix(remixNext, 'Next match')} />
+          <NextMatch speaking={speakingId === 'next'} onAnnounce={(text) => announce('next', text)} hints={showHints} s={s} eta={eta} upcoming={upcoming} freeCourts={freeCourts} waiting={waiting.length} need={need} onPick={setWaitFor} onSwap={swapNext} onRemix={() => remix(remixNext, 'Next match')} />
         </div>
 
         <aside className="min-w-0 space-y-4">
@@ -262,7 +267,7 @@ function RenameSheet({ s, id, onClose }: { s: Session; id: string; onClose: () =
   const problem = !clean ? 'A name cannot be empty.' : taken ? `${clean} is already in this session.` : null
   function save() {
     if (problem) return
-    if (!same) updateActive((x) => renamePlayer(x, p!.id, clean.slice(0, 30)))
+    if (!same) updateActive((x) => renamePlayer(x, p!.id, cut(clean, 30)))
     onClose()
   }
   return (
@@ -355,7 +360,7 @@ function CourtCard({ s, c, now, speaking, onAnnounce, onScore, onSub, onRemix, o
           {riv && <p className="mt-3 rounded-xl bg-sky-100 px-3 py-1.5 text-center text-sm font-semibold text-sky-800 dark:bg-sky-950 dark:text-sky-300">{riv.text}</p>}
           <div className="mt-3 flex flex-wrap gap-2">
             <button className="btn-soft hit flex-1 !min-h-9" onClick={onScore} title="Enter the score, or mark no contest / cancel">Score…</button>
-            <button className="btn-soft hit flex-1 !min-h-9 whitespace-nowrap" onClick={onRemix} title="Reshuffle this game: the four on court go back to the line and a different four are picked" aria-label={`Remix ${c.name}`}>
+            <button className="btn-soft hit flex-1 !min-h-9 whitespace-nowrap" onClick={onRemix} title="Reshuffle this game: the four on court go back to the line and a different four are picked" aria-label={`Reshuffle ${c.name}`}>
               <Shuffle size={16} /> Reshuffle
             </button>
           </div>
@@ -390,7 +395,7 @@ function Half({ s, ids, team, kings, onSub }: { s: Session; ids: string[]; team:
             }`}
           >
             {kings?.includes(id) && <Crown size={14} className="shrink-0" aria-label="on a winning streak" />}
-            <span className="min-w-0">{nameOf(s, id)}</span>
+            <span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">{nameOf(s, id)}</span>
           </button>
         </PlayerRow>
       ))}
@@ -608,8 +613,8 @@ function PeopleSheet({ s, onClose }: { s: Session; onClose: () => void }) {
         <div>
           <div className="label">{teams ? 'Add a late team' : 'Add a late player'}</div>
           <div className="flex gap-2">
-            <input className="input" placeholder={teams ? 'Player 1' : 'Name'} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => isEnter(e) && add()} aria-label={teams ? 'Player 1 name' : 'Name of the new player'} />
-            {teams && <input className="input" placeholder="Player 2" value={name2} onChange={(e) => setName2(e.target.value)} onKeyDown={(e) => isEnter(e) && add()} aria-label="Player 2 name" />}
+            <input className="input" maxLength={30} placeholder={teams ? 'Player 1' : 'Name'} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => isEnter(e) && add()} aria-label={teams ? 'Player 1 name' : 'Name of the new player'} />
+            {teams && <input className="input" maxLength={30} placeholder="Player 2" value={name2} onChange={(e) => setName2(e.target.value)} onKeyDown={(e) => isEnter(e) && add()} aria-label="Player 2 name" />}
             <button className="btn-primary !px-4" onClick={add} disabled={!ready || dupe} aria-label="Add"><UserPlus size={20} /></button>
           </div>
           {dupe && <p role="alert" className="mt-1 text-xs font-medium text-red-600">That name is already in this session.</p>}
@@ -738,14 +743,15 @@ function TeamBox({ s, team, ids, onPick, onSwap, canSwap }: { s: Session; team: 
   return (
     <TeamPanel team={team}>
       {ids.map((id) => (
-        <PlayerRow key={id} team={team}>
-          <button onClick={() => onPick(id)} className="min-h-11 min-w-0 flex-1 rounded-xl px-1 text-left text-[15px] leading-tight font-medium [overflow-wrap:anywhere] hover:bg-white/10" title="More options">
-            {nameOf(s, id)}
+        <PlayerRow key={id} team={team} className="flex-wrap min-[360px]:flex-nowrap">
+          {/* break-word: a name wraps BETWEEN words and is only split inside a word when it truly cannot fit (anywhere split "Ann" into "An/n" at 320px) */}
+          <button onClick={() => onPick(id)} className="min-h-11 min-w-0 flex-1 basis-[calc(100%-1rem)] rounded-xl px-1 text-left text-[15px] leading-tight font-medium [overflow-wrap:break-word] hover:bg-white/10 min-[360px]:basis-auto" title="More options">
+            <span className="line-clamp-2 [overflow-wrap:anywhere]" title={nameOf(s, id)}>{nameOf(s, id)}</span>
           </button>
           {canSwap && (
             <button
               onClick={() => onSwap(id)}
-              className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-slate-500 hover:bg-white/10 hover:text-green-700 dark:text-slate-400 dark:hover:text-accent"
+              className="hit grid h-9 w-9 shrink-0 place-items-center rounded-full text-slate-500 hover:bg-white/10 hover:text-green-700 max-[359px]:ml-auto dark:text-slate-400 dark:hover:text-accent"
               aria-label={`Swap ${nameOf(s, id)} out`}
               title="Swap out: next in line steps up"
             >

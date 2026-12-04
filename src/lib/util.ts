@@ -7,6 +7,18 @@ export function fmtDuration(ms: number): string {
   return `${h} h ${m % 60} min`
 }
 
+/**
+ * Cut text to at most `max` characters (UTF-16 units, the same count an input's maxLength uses) WITHOUT ever splitting an emoji or other character
+ * made of two units: slice() could leave half of one, which is saved and shown as a broken box.
+ */
+export function cut(text: string, max: number): string {
+  if (text.length <= max) return text
+  let end = max
+  const last = text.charCodeAt(end - 1)
+  if (last >= 0xd800 && last <= 0xdbff) end-- // the cut would fall between the two halves of a pair: drop the first half too
+  return text.slice(0, end)
+}
+
 /** "1 game", "2 games". */
 export function plural(n: number, one: string, many = one + 's'): string {
   return `${n} ${n === 1 ? one : many}`

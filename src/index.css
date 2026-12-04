@@ -69,7 +69,7 @@
   --color-green-400: #f7c615;
   --color-green-500: #f7c615;
   --color-green-600: #f7c615;
-  --color-green-700: #8a6500;
+  --color-green-700: #6b4d00;
   --color-green-800: #7a5a00;
   --color-green-900: #5c4300;
   --color-green-950: #261c00;
@@ -135,7 +135,7 @@
   /* the photo behind everything, and how much of it shows through (light theme: a heavy white veil) */
   --photo-veil: linear-gradient(180deg, rgba(238, 242, 250, 0.78), rgba(238, 242, 250, 0.92) 28%, #eef2fa 52%);
   --photo-side: linear-gradient(90deg, rgba(238, 242, 250, 0.5), rgba(238, 242, 250, 0) 100%);
-  --title-gold: #a87a00;
+  --title-gold: #7a5a00;
 }
 
 :root.dark {
@@ -148,7 +148,7 @@
   --glass-hi: rgba(255, 255, 255, 0.28);
   --card-glow: inset 0 1px 0 var(--glass-hi), 0 10px 30px -14px rgba(0, 0, 0, 0.7);
   --photo-veil: linear-gradient(180deg, rgba(10, 12, 18, 0.12) 0, rgba(10, 12, 18, 0.1) 22%, rgba(10, 12, 18, 0.62) 44%, rgba(10, 12, 18, 0.92) 64%, #0a0c12 82%);
-  --photo-side: linear-gradient(90deg, rgba(6, 8, 13, 0.62), rgba(6, 8, 13, 0.14) 55%, rgba(6, 8, 13, 0) 100%);
+  --photo-side: radial-gradient(60% 34% at 88% 24%, rgba(6, 8, 13, 0.5), rgba(6, 8, 13, 0) 100%), linear-gradient(90deg, rgba(6, 8, 13, 0.62), rgba(6, 8, 13, 0.14) 55%, rgba(6, 8, 13, 0) 100%);
   --title-gold: #f7c615;
   --color-slate-400: #a6b2ca;
   --color-slate-500: #94a1bb;
@@ -488,6 +488,43 @@ body::before {
   }
 }
 
+/* The phone header is sticky and see-through so the photo's ball shows beside it. Page content scrolls UNDER it, so it needs a surface: a veil that is solid
+   enough behind the logo and buttons and fades out below them, so nothing ever overprints the wordmark, Undo, More or End. */
+.app-header::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 -10px 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 88%, transparent) 0, color-mix(in srgb, var(--bg) 70%, transparent) 62%, transparent 100%);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  -webkit-mask-image: linear-gradient(180deg, #000 70%, transparent);
+  mask-image: linear-gradient(180deg, #000 70%, transparent);
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .app-header::before { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; -webkit-mask-image: none; mask-image: none; }
+}
+
+input::placeholder,
+textarea::placeholder { color: color-mix(in srgb, currentColor 66%, transparent); opacity: 1; }
+
+.board-scroll {
+  color-scheme: dark;
+  --glass: rgba(18, 21, 30, 0.58);
+  --glass-strong: rgba(14, 17, 24, 0.7);
+  --glass-flat: rgba(16, 19, 27, 0.78);
+  --glass-line: rgba(255, 255, 255, 0.15);
+  --glass-hi: rgba(255, 255, 255, 0.28);
+}
+/* Tailwind's dark: variants follow the .dark class on <html>, which is missing in the light theme: inside the Board the dark look must always apply. */
+:root:not(.dark) .board-scroll .text-slate-500,
+:root:not(.dark) .board-scroll .text-slate-600 { color: #a6b2ca; }
+:root:not(.dark) .board-scroll .text-slate-300,
+:root:not(.dark) .board-scroll .text-slate-200 { color: #dbe3f2; }
+:root:not(.dark) .board-scroll .text-brand,
+:root:not(.dark) .board-scroll .text-green-700 { color: var(--color-accent); }
+
 /* A visible keyboard focus ring everywhere (buttons had only the browser default). */
 :focus-visible {
   outline: 2px solid var(--color-accent);
@@ -506,4 +543,6 @@ body::before {
 .always-dark .text-slate-400 { color: #8a96b2; }
 .dark .hover\:text-red-600:hover { color: #ff7a86; }
 /* Red TEXT on a dark card needs the bright red (the darker token is only 3.7:1 there), while a red FILL under white text needs the darker one (4.8:1). */
+:root:not(.dark) .text-red-600,
+:root:not(.dark) .hover\:text-red-600:hover { color: #b3182b; }
 .dark .text-red-600 { color: #ff6b7a; }

@@ -81,7 +81,7 @@ function Shell({ s, tab, setTab, onHelp, onData, onInstall }: { s: Session; tab:
   return (
     <div className="flex min-h-full flex-col md:flex-row">
       {dialog}
-      <nav className="glass-strong sticky top-0 z-20 hidden w-60 shrink-0 flex-col gap-1 self-start !rounded-none !border-y-0 !border-l-0 p-3 md:flex md:h-dvh">
+      <nav className="glass-strong sticky top-0 z-20 hidden min-h-0 w-60 shrink-0 flex-col gap-1 self-start overflow-y-auto overscroll-contain !rounded-none !border-y-0 !border-l-0 p-3 md:flex md:h-dvh">
         <button className="mb-2 px-2 text-left" onClick={() => openSession(null)} title="All sessions">
           <div className="text-xl font-bold tracking-tight text-brand italic">Paddl</div>
           <div className="truncate text-xs text-slate-500">{s.name}</div>
@@ -106,7 +106,7 @@ function Shell({ s, tab, setTab, onHelp, onData, onInstall }: { s: Session; tab:
       </nav>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex items-center justify-between gap-2 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-1.5 md:hidden">
+        <header className="app-header sticky top-0 z-20 flex items-center justify-between gap-2 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-1.5 md:hidden">
           <button className="hit min-w-0 py-1 pl-1 text-left" onClick={() => openSession(null)} title={`${s.name} · ${MODE_INFO[s.config.mode].label}`}>
             <div className="text-lg font-bold tracking-tight text-brand italic">Paddl</div>
             <div className="sr-only">{s.name}</div>
@@ -151,15 +151,15 @@ function Home({ onNew, onHelp, onData, onInstall }: { onNew: () => void; onHelp:
     <div className="mx-auto w-full max-w-2xl px-4 pt-4 pb-16">
       <div className="mb-2 flex items-center justify-between">
         <div className="flex gap-2">
-          <button className="btn-soft !min-h-10 whitespace-nowrap" onClick={onHelp} aria-label="How to use" title="How to use"><HelpCircle size={18} /> <span className="hidden min-[430px]:inline">How to use</span></button>
-          <button className="btn-soft !min-h-10" onClick={onData} aria-label="Backup and restore" title="Backup and restore"><HardDriveDownload size={18} /></button>
+          <button className="btn-soft hit !min-h-10 whitespace-nowrap" onClick={onHelp} aria-label="How to use" title="How to use"><HelpCircle size={18} /> <span className="hidden min-[430px]:inline">How to use</span></button>
+          <button className="btn-soft hit !min-h-10" onClick={onData} aria-label="Backup and restore" title="Backup and restore"><HardDriveDownload size={18} /></button>
         </div>
         <ThemeSwitch />
       </div>
 
       {damagedAtStartup > 0 && (
         <div role="alert" className="mt-2 rounded-2xl bg-amber-100 px-3 py-2 text-sm font-semibold text-amber-900 dark:bg-amber-950/50 dark:text-amber-200">
-          {damagedAtStartup} saved {damagedAtStartup === 1 ? 'session was' : 'sessions were'} damaged and set aside so Paddl could open. Nothing else was lost.
+          Some saved data was damaged and set aside (not deleted) so Paddl could open. Everything that could be read is still here.
         </div>
       )}
       {resume && (

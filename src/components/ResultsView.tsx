@@ -3,7 +3,7 @@ import { ChevronDown, Crown, Flame, Timer, Trophy } from 'lucide-react'
 import type { Session } from '../engine/types'
 import { PaddleBall } from './art'
 import { placeLabels } from './Standings'
-import { nameOf, ordinal, playerStandings, podiumOf, standings, summarize, tieNote, type PlayerStat } from '../engine/stats'
+import { nameOf, ordinal, playerStandings, podiumOf, standings, summarize, tieNote, tieReasons, type PlayerStat } from '../engine/stats'
 import { join } from '../lib/util'
 import { isScoredSession } from '../engine/ranking'
 import { awardsByName, highlightsNotInAwards } from '../engine/insights'
@@ -149,6 +149,11 @@ export function StandingsSection({ s }: { s: Session }) {
         </table>
       </div>
       {tieNote(rows) && <p className="px-4 pt-2 text-xs text-slate-500 dark:text-slate-400">{tieNote(rows)}</p>}
+      {tieReasons(s, rows).length > 0 && (
+        <ul aria-label="Why level players are in this order" className="list-disc space-y-0.5 px-4 pt-1 pl-9 text-xs text-slate-500 dark:text-slate-400">
+          {tieReasons(s, rows).map((r) => <li key={r}>{r}</li>)}
+        </ul>
+      )}
       {!scored && [...new Map([...badges.values()].flat().map((a) => [a.id, a])).values()].length > 0 && (
         <p className="px-4 py-2 text-xs text-slate-500 dark:text-slate-400">{[...new Map([...badges.values()].flat().map((a) => [a.id, a])).values()].map((a) => `${a.emoji} ${a.title}`).join('  ·  ')}</p>
       )}

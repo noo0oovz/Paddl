@@ -57,3 +57,29 @@ describe('no lime is left in the source', () => {
     expect(bad).toEqual([])
   })
 })
+
+import { cut } from './util'
+
+/** A name is cut to 30 characters when it is typed or pasted. The cut must never leave half of an emoji (it showed as a broken box and was saved that way). */
+describe('cut', () => {
+  it('leaves short text alone', () => {
+    expect(cut('Tan', 30)).toBe('Tan')
+    expect(cut('a'.repeat(30), 30)).toBe('a'.repeat(30))
+  })
+  it('cuts long plain text to the limit', () => {
+    expect(cut('a'.repeat(50), 30)).toBe('a'.repeat(30))
+  })
+  it('never leaves half of an emoji at the cut', () => {
+    const name = 'a'.repeat(29) + '😀' + 'b' // the emoji is two units: positions 29 and 30
+    const out = cut(name, 30)
+    expect(out).toBe('a'.repeat(29)) // the whole emoji is dropped, not half of it
+    expect([...out].every((ch) => ch.codePointAt(0)! < 0xd800 || ch.codePointAt(0)! > 0xdfff)).toBe(true)
+  })
+  it('keeps an emoji that fits completely', () => {
+    expect(cut('a'.repeat(28) + '😀' + 'b', 30)).toBe('a'.repeat(28) + '😀')
+  })
+  it('is safe for CJK and empty text', () => {
+    expect(cut('週末'.repeat(20), 30).length).toBe(30)
+    expect(cut('', 30)).toBe('')
+  })
+})

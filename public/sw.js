@@ -7,9 +7,10 @@ self.addEventListener('install', (e) => {
     caches
       .open(CACHE)
       .then((c) =>
-        c.addAll(['./', './manifest.webmanifest', './icon-192.png']).then(() =>
+        // cache: 'reload' = ask the network, not the browser's own copy (see the note above)
+        Promise.all(['./', './manifest.webmanifest', './icon-192.png'].map((u) => c.add(new Request(u, { cache: 'reload' })))).then(() =>
           // best effort: a file that fails to download must never stop the app from installing
-          Promise.allSettled([].concat(PRECACHE).filter((u) => u.startsWith('./')).map((u) => c.add(u))),
+          Promise.allSettled([].concat(PRECACHE).filter((u) => u.startsWith('./')).map((u) => c.add(new Request(u, { cache: 'reload' })))),
         ),
       )
       // First visit: nothing is running yet, so there is nothing to interrupt, so start working straight away
@@ -43,11 +44,20 @@ self.addEventListener('fetch', (e) => {
   }
   if (req.mode === 'navigate') {
     e.respondWith(
-      fetch(req).then((res) => { keep('./', res); return res }).catch(() => caches.match('./')),
+      fetch(req)
+        .then(async (res) => {
+          // Keep it only if it is really the app: a venue wifi login page also answers 200, and storing THAT replaced the app for offline use.
+          if (res && res.ok) {
+            const text = await res.clone().text().catch(() => '')
+            if (text.includes('id="root"')) keep('./', res)
+          }
+          return res
+        })
+        .catch(() => caches.match('./', { ignoreVary: true })),
     )
     return
   }
   e.respondWith(
-    caches.match(req).then((hit) => hit || fetch(req).then((res) => { keep(req, res); return res })),
+    caches.match(req, { ignoreVary: true }).then((hit) => hit || fetch(req).then((res) => { keep(req, res); return res })),
   )
 })

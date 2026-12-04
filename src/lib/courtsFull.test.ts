@@ -22,6 +22,15 @@ describe('courtsExactlyFull', () => {
       expect(courtsExactlyFull(mode, 'doubles', 1, 4), `${mode} 4 on 1`).toBe(true)
     }
   })
+  it('exactly ONE spare group of four also replays the same groups (12 players on 2 courts, 16 on 3), measured: 3 different foursomes in 120 games', () => {
+    for (const mode of ['robin', 'mystery'] as const) {
+      expect(courtsExactlyFull(mode, 'doubles', 2, 12), `${mode} 12 on 2`).toBe(true)
+      expect(courtsExactlyFull(mode, 'doubles', 3, 16), `${mode} 16 on 3`).toBe(true)
+    }
+    expect(courtsExactlyFull('robin', 'singles', 2, 6)).toBe(true) // singles: one spare pair
+    expect(courtsExactlyFull('robin', 'doubles', 2, 13)).toBe(false) // 13 on 2 courts meet 114 different foursomes
+    expect(courtsExactlyFull('robin', 'doubles', 2, 14)).toBe(false)
+  })
   it('one more or one fewer player than that is not exactly full (someone waits, or a court sits idle)', () => {
     expect(courtsExactlyFull('robin', 'doubles', 2, 9)).toBe(false)
     expect(courtsExactlyFull('robin', 'doubles', 2, 7)).toBe(false)

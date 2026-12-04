@@ -6,19 +6,22 @@ import { addSession, useData } from '../store'
 import { Segmented, Stepper, Toggle } from './ui'
 import ThemeSwitch from './ThemeSwitch'
 import { ScreenTitle } from './TeamPanel'
-import { isEnter } from '../lib/util'
+import { cut, isEnter } from '../lib/util'
 
 const LEVELS = [2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5]
 
 /**
- * True when the players exactly fill the courts in a mode that promises variety (Round robin, Mystery mix). Nobody is ever waiting then, so each
- * court's four can only change their teams, never who plays together, and the same groups keep meeting. Fixed teams are not about mixing partners.
+ * True when the night will keep replaying the same groups, in a mode that promises variety (Round robin, Mystery mix): the players exactly fill the courts, or
+ * exactly ONE spare group is waiting (12 players on 2 courts, 16 on 3). With nobody waiting each court's four can only change their teams; with exactly one group
+ * waiting the queue has no choice either (the same four always come next), so the groups just take turns. Measured: 12 players on 2 courts meet only 3 different
+ * groups of four in 120 games, while 13 players meet 114. Fixed teams are not about mixing partners.
  */
 export function courtsExactlyFull(mode: Mode, format: Format, courts: number, players: number): boolean {
   if (mode !== 'robin' && mode !== 'mystery') return false
   if (format === 'teams') return false
   const perCourt = format === 'singles' ? 2 : 4
-  return players >= perCourt && courts >= 1 && players === perCourt * courts
+  const spare = players - perCourt * courts
+  return players >= perCourt && courts >= 1 && (spare === 0 || spare === perCourt)
 }
 
 function parseNames(text: string): string[] {
@@ -47,7 +50,7 @@ export default function Setup({ onCancel }: { onCancel: () => void }) {
     const fresh: NewPlayer[] = []
     const seen = new Set([...taken, ...already.map((p) => p.name.toLowerCase())])
     for (const raw of parseNames(text)) {
-      const n = raw.slice(0, 30).trim() // cut BEFORE the duplicate check, so two long names that share their first 30 letters are one name
+      const n = cut(raw, 30).trim() // cut BEFORE the duplicate check, so two long names that share their first 30 letters are one name
       if (!n || seen.has(n.toLowerCase())) continue
       seen.add(n.toLowerCase())
       const known = roster.find((r) => r.name.toLowerCase() === n.toLowerCase())
@@ -68,7 +71,7 @@ export default function Setup({ onCancel }: { onCancel: () => void }) {
   // A name typed but not yet confirmed with Enter still counts: tapping Start must not silently drop it.
   const pendingPlayers = isTeams ? [] : freshFrom(draft, []).slice(0, Math.max(0, MAX_PLAYERS - players.length))
   const pendingPair = (() => {
-    const [x, y] = pairDraft.map((n) => n.trim().replace(/\s+/g, ' ').slice(0, 30).trim())
+    const [x, y] = pairDraft.map((n) => cut(n.trim().replace(/\s+/g, ' '), 30).trim())
     if (!isTeams || !x || !y || x.toLowerCase() === y.toLowerCase() || taken.has(x.toLowerCase()) || taken.has(y.toLowerCase())) return null
     return [x, y] as const
   })()
@@ -77,7 +80,7 @@ export default function Setup({ onCancel }: { onCancel: () => void }) {
   const problem = sessionReady(cfg, allPlayers.length, allPairs.length)
 
   function addPair() {
-    const [x, y] = pairDraft.map((n) => n.trim().replace(/\s+/g, ' ').slice(0, 30))
+    const [x, y] = pairDraft.map((n) => cut(n.trim().replace(/\s+/g, ' '), 30))
     if (!x || !y) return
     if (x.toLowerCase() === y.toLowerCase()) { setNote('A team needs two different people.'); return }
     const twice = [x, y].find((n) => taken.has(n.toLowerCase()))
@@ -90,7 +93,7 @@ export default function Setup({ onCancel }: { onCancel: () => void }) {
 
   function start() {
     if (problem) return
-    addSession(createSession(name.trim().slice(0, 60), { ...cfg, challengerCourt: cfg.courts >= 2 ? cfg.challengerCourt : false }, allPlayers, allPairs))
+    addSession(createSession(cut(name.trim(), 60), { ...cfg, challengerCourt: cfg.courts >= 2 ? cfg.challengerCourt : false }, allPlayers, allPairs))
     onCancel() // leave the setup screen; the new session is now the active one
   }
 
@@ -144,7 +147,7 @@ export default function Setup({ onCancel }: { onCancel: () => void }) {
             <Stepper label="courts" value={cfg.courts} min={1} max={12} onChange={(n) => set(n < 2 ? { courts: n, challengerCourt: false } : { courts: n })} />
           </div>
           {courtsExactlyFull(cfg.mode, cfg.format, cfg.courts, allPlayers.length) && (
-            <p role="note" className="-mt-2 text-xs text-slate-500 dark:text-slate-400">With exactly this many players the same groups will keep meeting. One or two extra players lets everyone mix.</p>
+            <p role="note" className="-mt-2 text-xs text-slate-500 dark:text-slate-400">With exactly this many players the same groups will keep meeting. A few players more or fewer, but not a whole extra group, lets everyone mix.</p>
           )}
           <div>
             <div className="label">Play to</div>
@@ -226,12 +229,12 @@ export default function Setup({ onCancel }: { onCancel: () => void }) {
                   <div className="mb-1.5 text-xs font-semibold text-slate-500">Regulars</div>
                   <div className="flex flex-wrap gap-x-1.5 gap-y-3">
                     {suggestions.map((r) => (
-                      <button key={r.name} className="chip" onClick={() => setPlayers((p) => [...p, { name: r.name, level: r.level }])}>
+                      <button key={r.name} className="chip" onClick={() => setPlayers((p) => (p.length >= MAX_PLAYERS ? p : [...p, { name: r.name, level: r.level }]))}>
                         + {r.name}
                       </button>
                     ))}
                     {suggestions.length > 1 && (
-                      <button className="chip-accent" onClick={() => setPlayers((p) => [...p, ...suggestions.map((r) => ({ name: r.name, level: r.level }))])}>
+                      <button className="chip-accent" onClick={() => setPlayers((p) => [...p, ...suggestions.map((r) => ({ name: r.name, level: r.level }))].slice(0, MAX_PLAYERS))}>
                         Add all
                       </button>
                     )}
