@@ -223,7 +223,9 @@ export default function Setup({ onCancel }: { onCancel: () => void }) {
                 />
                 <button className="btn-primary !px-4" onClick={() => addNames(draft)} disabled={!draft.trim() || dupe} aria-label="Add player"><Plus size={20} /></button>
               </div>
-              <p className="mt-1.5 text-xs text-slate-500">Tip: paste a whole list (one name per line) to add everyone at once.</p>
+              {dupe
+                ? <p role="alert" className="mt-1.5 text-xs font-medium text-red-600">{draft.trim()} is already in the list.</p>
+                : <p className="mt-1.5 text-xs text-slate-500">Tip: paste a whole list (one name per line) to add everyone at once.</p>}
               {suggestions.length > 0 && (
                 <div className="mt-3">
                   <div className="mb-1.5 text-xs font-semibold text-slate-500">Regulars</div>
@@ -265,6 +267,7 @@ export default function Setup({ onCancel }: { onCancel: () => void }) {
       </div>
 
       <div className="fixed inset-x-0 bottom-0 z-10 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        {problem && <p role="status" className="mx-auto mb-2 max-w-2xl text-center text-xs font-semibold text-amber-800 dark:text-amber-300">{problem}</p>}
         <div className="glass-strong mx-auto max-w-2xl !rounded-full p-1.5">
           <button className="btn-primary w-full !min-h-12 !rounded-full text-base" disabled={!!problem} onClick={start}>
             <Play size={20} /> Start session

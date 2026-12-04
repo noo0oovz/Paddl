@@ -250,3 +250,29 @@ describe('damaged courts and players are refused instead of crashing the app', (
     }
   })
 })
+
+describe('a game with missing fields would print "undefined" on the Results page', () => {
+  const withGame = (patch: Record<string, unknown>) => {
+    const s = busy()
+    const m = { ...s.matches[0], ...patch }
+    for (const k of Object.keys(patch)) if (patch[k] === undefined) delete (m as Record<string, unknown>)[k]
+    return { ...s, matches: [m, ...s.matches.slice(1)] } as Session
+  }
+  it('a game with no score fields is refused (undefined counted as "has a score" and printed "undefined - undefined")', () => {
+    expect(sessionProblem(withGame({ scoreA: undefined, scoreB: undefined }))).toMatch(/score/)
+  })
+  it('a score that is not a number is refused', () => {
+    expect(sessionProblem(withGame({ scoreA: '11' }))).toMatch(/score/)
+  })
+  it('a game with no court name is refused (it printed "on undefined")', () => {
+    expect(sessionProblem(withGame({ court: undefined }))).toMatch(/court/)
+  })
+  it('a game with a bad length is refused, while a missing length is fine (older saves have none)', () => {
+    expect(sessionProblem(withGame({ ms: 'long' }))).toMatch(/length/)
+    expect(sessionProblem(withGame({ ms: undefined }))).toBeNull()
+  })
+  it('a normal game, with scores or without, is accepted', () => {
+    expect(sessionProblem(withGame({ scoreA: null, scoreB: null }))).toBeNull()
+    expect(sessionProblem(withGame({ scoreA: 11, scoreB: 9 }))).toBeNull()
+  })
+})

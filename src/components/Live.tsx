@@ -147,7 +147,7 @@ export default function Live({ s }: { s: Session }) {
           type="button"
           onClick={() => document.getElementById('next-match')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
           className="glass-strong sticky top-14 z-10 mb-2 flex w-full items-center gap-2 rounded-2xl px-3 py-2 text-left text-[13px] lg:hidden"
-          aria-label="Show the next match"
+          aria-label="Up next: show the next match"
         >
           <span className="shrink-0 text-xs font-extrabold tracking-wide text-brand uppercase">Up next</span>
           <span className="line-clamp-2 min-w-0 flex-1 leading-snug font-medium [overflow-wrap:anywhere]">
@@ -162,7 +162,7 @@ export default function Live({ s }: { s: Session }) {
           type="button"
           onClick={() => document.getElementById('waiting-line')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
           className="hit card-flat mb-3 flex w-full items-center gap-2 !rounded-2xl px-3.5 py-2 text-left text-xs font-medium text-slate-600 lg:hidden dark:text-slate-300"
-          aria-label="Show the waiting line"
+          title="Show the waiting line"
         >
           <Users size={14} className="shrink-0" />
           <span>{plural(waitingPlayers, 'player')} waiting</span>
@@ -709,7 +709,7 @@ function NextMatch({ s, eta, upcoming, freeCourts, waiting, need, onPick, onSwap
         <button
           className={`btn-soft mt-3 w-full !min-h-12 ${speaking ? 'speaking-pulse !border-accent !bg-accent/15 text-brand' : ''}`}
           onClick={() => onAnnounce(upNextCall(next.a.map((id) => nameOf(s, id)), next.b ? next.b.map((id) => nameOf(s, id)) : null))}
-          aria-label={speaking ? 'Stop announcing the next match' : 'Call out the next match'}
+          aria-label={speaking ? 'Calling out, tap to stop the next match announcement' : 'Call out the players up next'}
           aria-pressed={speaking}
           title="Call out the players who are up next"
         >

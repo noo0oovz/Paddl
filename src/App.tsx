@@ -214,7 +214,7 @@ function Home({ onNew, onHelp, onData, onInstall }: { onNew: () => void; onHelp:
           <ol className="grid gap-2 sm:grid-cols-3">
             {[
               ['👥', 'Add players', 'Paste your list and pick your courts and a mode.'],
-              ['🏆', 'Tap the winner', 'When a game ends, tap the gold button for the winning team. The next match starts itself.'],
+              ['🏆', 'Tap the winner', 'When a game ends, tap the button that names the winning team. The next match starts itself.'],
               ['📸', 'Share the recap', 'End the session for standings, history and images for the group chat.'],
             ].map(([e, title, text], i) => (
               <li key={title} className="card-flat !rounded-[22px] p-4">

@@ -68,6 +68,11 @@ export function sessionProblem(s: unknown): string | null {
   for (const m of s.matches as unknown[]) {
     if (!isObj(m) || !isStr(m.id) || !isNum(m.seq) || !ids(m.a) || !ids(m.b) || !isNum(m.at)) return 'a game is malformed'
     if (m.winner !== null && m.winner !== 'a' && m.winner !== 'b') return 'a game has a bad result'
+    // The screens print the score and the court of every game. A missing score is null (never undefined: undefined counts as "has a score" and prints "undefined - undefined"),
+    // and a missing court name printed "on undefined".
+    if (!(m.scoreA === null || isNum(m.scoreA)) || !(m.scoreB === null || isNum(m.scoreB))) return 'a game has a bad score'
+    if (!isStr(m.court)) return 'a game has no court name'
+    if (m.ms !== undefined && m.ms !== null && !isNum(m.ms)) return 'a game has a bad length'
     if (![...(m.a as string[]), ...(m.b as string[])].every((id) => known.has(id))) return 'a game names an unknown player'
   }
   for (const t of s.teams as unknown[]) {

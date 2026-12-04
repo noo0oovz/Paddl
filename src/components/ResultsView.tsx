@@ -132,7 +132,8 @@ export function StandingsSection({ s }: { s: Session }) {
             {rows.map((r, i) => (
               <tr key={r.id} className={`border-t border-[var(--glass-line)] ${labels[i].startsWith('🥇') ? 'bg-accent/10' : ''}`}>
                 <td className="px-1.5 py-2.5 font-semibold tabular-nums whitespace-nowrap sm:px-4">{labels[i]}</td>
-                <td className="max-w-[6rem] truncate px-1.5 py-2.5 text-[15px] font-medium sm:max-w-[9rem] sm:px-2">{r.name}</td>
+                {/* a team in Fixed teams is "A & B": it wraps (at the &) instead of being cut to the first name, so two teams that share a first name can be told apart */}
+                <td className="max-w-[7rem] px-1.5 py-2.5 text-[15px] leading-tight font-medium [overflow-wrap:anywhere] sm:max-w-[12rem] sm:px-2">{r.name}</td>
                 <td className="px-1.5 py-2.5 sm:px-2 text-right tabular-nums">{r.wins}</td>
                 <td className="px-1.5 py-2.5 sm:px-2 text-right tabular-nums">{r.losses}</td>
                 <td className="px-1.5 py-2.5 sm:px-2 text-right tabular-nums">{r.wins + r.losses ? `${Math.round(r.winPct * 100)}%` : '–'}</td>
@@ -216,13 +217,16 @@ export function HistorySection({ s }: { s: Session }) {
       ) : (
         <ol>
           {list.map((m) => (
-            <li key={m.id} className="flex items-center gap-2 border-t border-[var(--glass-line)] px-4 py-2.5 first:border-t-0">
+            <li key={m.id} className="flex items-center gap-3 border-t border-[var(--glass-line)] px-4 py-2.5 first:border-t-0">
               <span className="w-7 shrink-0 text-xs font-semibold tabular-nums text-slate-500 dark:text-slate-400">#{m.seq}</span>
-              <span className={`min-w-0 flex-1 truncate text-right text-sm ${m.winner === 'a' ? 'font-semibold' : 'text-slate-500 dark:text-slate-400'}`}>{join(m.a.map((id) => nameOf(s, id)))}</span>
-              <span className="min-w-[3.6rem] shrink-0 rounded-xl bg-slate-900/5 px-2 py-1 text-center text-xs font-semibold tabular-nums dark:bg-white/10">
-                {m.scoreA !== null ? `${m.scoreA} – ${m.scoreB}` : m.winner ? (m.winner === 'a' ? '✓ –' : '– ✓') : 'N/C'}
+              {/* One team per line (as in the History tab), so each pair gets the full width. Side by side, each name had about 70px at 320px and every pair was cut to its first name. */}
+              <span className="min-w-0 flex-1 text-sm leading-snug [overflow-wrap:anywhere]">
+                <span className={`block ${m.winner === 'a' ? 'font-semibold' : 'text-slate-500 dark:text-slate-400'}`}>{join(m.a.map((id) => nameOf(s, id)))}{m.winner === 'a' && <span aria-label="winner" className="ml-1.5 text-brand">✓</span>}</span>
+                <span className={`block ${m.winner === 'b' ? 'font-semibold' : 'text-slate-500 dark:text-slate-400'}`}>{join(m.b.map((id) => nameOf(s, id)))}{m.winner === 'b' && <span aria-label="winner" className="ml-1.5 text-brand">✓</span>}</span>
               </span>
-              <span className={`min-w-0 flex-1 truncate text-left text-sm ${m.winner === 'b' ? 'font-semibold' : 'text-slate-500 dark:text-slate-400'}`}>{join(m.b.map((id) => nameOf(s, id)))}</span>
+              <span className="min-w-[3.6rem] shrink-0 rounded-xl bg-slate-900/5 px-2 py-1 text-center text-xs font-semibold tabular-nums dark:bg-white/10">
+                {m.scoreA !== null ? `${m.scoreA} – ${m.scoreB}` : m.winner ? 'won' : 'N/C'}
+              </span>
             </li>
           ))}
         </ol>

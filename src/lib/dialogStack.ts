@@ -47,8 +47,18 @@ export function useDialog(root: React.RefObject<HTMLElement | null>, onClose: ()
       window.removeEventListener('keydown', onKey, true)
       const at = stack.indexOf(id)
       if (at >= 0) stack.splice(at, 1)
-      // give focus back to what opened this dialog, if it is still on the page
+      // Give focus back to what opened this dialog. Two cases used to drop it on the page body (so a keyboard or screen-reader user restarted from the top):
+      //  - the opener is gone (a button inside a menu that closed when it was used): fall back to the page's main area;
+      //  - the dialog was closed with the mouse on its backdrop: the press itself blurs the element a moment later, so the focus is restored after that.
+      const restore = () => {
+        if (document.activeElement && document.activeElement !== document.body) return // something else already holds focus (another dialog, a field)
+        // the page body is not a real opener (it is where focus sits when nothing was focused): treat it as "no opener" and use the main area
+        if (opener && opener !== document.body && document.contains(opener) && typeof opener.focus === 'function') { opener.focus({ preventScroll: true }); return }
+        const main = document.querySelector<HTMLElement>('main')
+        if (main) { if (!main.hasAttribute('tabindex')) main.setAttribute('tabindex', '-1'); main.focus({ preventScroll: true }) }
+      }
       if (opener && document.contains(opener) && typeof opener.focus === 'function') opener.focus({ preventScroll: true })
+      requestAnimationFrame(restore)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])

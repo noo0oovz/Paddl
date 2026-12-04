@@ -180,13 +180,14 @@ export const ShareCard = forwardRef<HTMLDivElement, { s: Session; part: Part }>(
         {part === 'participation' && (
           <>
             <div style={{ display: 'flex', gap: 10, marginBottom: 8, fontSize: 11, fontWeight: 800, letterSpacing: 1.2, color: C.mute }}>
-              <div style={{ width: 130 }}>PLAYER</div>
+              <div style={{ width: 200 }}>PLAYER</div>
               <div style={{ flex: 1 }}>GAMES PLAYED</div>
               <div style={{ width: 150, textAlign: 'right' }}>GAMES · MINUTES</div>
             </div>
             {[...rows].sort((a, b) => b.played - a.played || b.playMs - a.playMs || a.name.localeCompare(b.name)).map((r) => (
               <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 9, fontSize: 15 }}>
-                <div style={{ width: 130, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name}</div>
+                {/* wraps instead of being cut at about 12 characters: two players who share their first letters must look different in the group chat */}
+                <div style={{ width: 200, fontWeight: 600, lineHeight: 1.2, overflowWrap: 'anywhere' }}>{r.name}</div>
                 <div style={{ flex: 1, height: 16, background: C.soft, borderRadius: 8, overflow: 'hidden' }}>
                   <div style={{ width: `${(r.played / maxPlayed) * 100}%`, height: '100%', background: `linear-gradient(90deg, ${C.green}, #d9a400)` }} />
                 </div>
@@ -385,7 +386,8 @@ export default function Summary({ s, onBack }: { s: Session; onBack: () => void 
       </section>
 
       {/* The pictures are always rendered (so saving works) but only shown on request; saved images stay light and unchanged. */}
-      <div className={preview ? 'mt-3 space-y-5' : 'sr-only'} aria-hidden={!preview}>
+      {/* inert while closed: the pictures stay rendered for saving, but their Save buttons must not take keyboard focus (aria-hidden alone only hides them from screen readers) */}
+      <div className={preview ? 'mt-3 space-y-5' : 'sr-only'} aria-hidden={!preview} inert={!preview}>
         {PARTS.map((p, i) => (
           <div key={p.id}>
             <div className="mb-1.5 flex items-center justify-between">

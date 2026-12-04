@@ -56,7 +56,7 @@ export default function Standings({ s }: { s: Session }) {
             {rows.map((r, i) => (
               <tr key={r.id} className={`border-b border-[var(--glass-line)] last:border-0 ${played && labels[i].startsWith('🥇') ? 'bg-accent/10' : ''}`}>
                 <td className="px-2 sm:px-3 py-2.5 font-semibold whitespace-nowrap tabular-nums">{played ? labels[i] : '–'}</td>
-                <td className="max-w-[6rem] sm:max-w-[9rem] truncate px-1.5 sm:px-2 py-2.5 text-[15px] font-medium">
+                <td className="max-w-[7rem] px-1.5 py-2.5 text-[15px] leading-tight font-medium [overflow-wrap:anywhere] sm:max-w-[12rem] sm:px-2">
                   {r.name}
                   {r.status !== 'active' && <span className="ml-1 text-xs font-normal text-slate-500 dark:text-slate-400">({r.status === 'resting' ? 'break' : 'left'})</span>}
                 </td>

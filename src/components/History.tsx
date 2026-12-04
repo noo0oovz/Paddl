@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Ban, Check, ChevronRight, Trash2, Trophy } from 'lucide-react'
 import type { Match, Session } from '../engine/types'
 import { deleteMatch, editMatch, type Result } from '../engine/session'
@@ -15,9 +15,13 @@ export default function History({ s, readOnly }: { s: Session; readOnly?: boolea
   const list = [...s.matches].sort((x, y) => y.seq - x.seq)
   const open = s.matches.find((m) => m.id === openId) ?? null
 
+  // one timer: an older message's timer used to clear a newer message early (the second edit's note vanished half a second after it appeared)
+  const noteTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  useEffect(() => () => clearTimeout(noteTimer.current), [])
   function flash(msg: string) {
+    clearTimeout(noteTimer.current)
     setNote(msg)
-    setTimeout(() => setNote(null), 4000)
+    noteTimer.current = setTimeout(() => setNote(null), 4000)
   }
 
   return (
