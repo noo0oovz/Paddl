@@ -1,7 +1,7 @@
 import { forwardRef, useRef, useState, type ReactNode } from 'react'
 import { ArrowLeft, ChevronDown, Download, FileSpreadsheet, Share2, Sparkles, Trash2 } from 'lucide-react'
 import type { Session } from '../engine/types'
-import { nameOf, ordinal, podiumOf, standings, summarize, tieNote } from '../engine/stats'
+import { nameOf, ordinal, podiumOf, standings, summarize, tieNote, tieReasons } from '../engine/stats'
 import { awards, highlightsNotInAwards, awardsByName, type Award } from '../engine/insights'
 import { isScoredSession } from '../engine/ranking'
 import { download, fileName, canShareFile, renderPng, shareImage } from '../lib/exportImage'
@@ -168,6 +168,21 @@ export const ShareCard = forwardRef<HTMLDivElement, { s: Session; part: Part }>(
               </tbody>
             </table>
             {tieNote(rows) && <div style={{ paddingTop: 10, fontSize: 12, color: C.mute }}>{tieNote(rows)}</div>}
+            {/* WHY level players are in this order, so the picture explains itself when it is sent to a group chat */}
+            {tieReasons(s, rows).length > 0 && (
+              <div style={{ marginTop: 8, fontSize: 13, lineHeight: 1.45, color: C.ink, overflowWrap: 'anywhere' }}>
+                <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: 1.4, color: C.mute, marginBottom: 2 }}>WHY THIS ORDER</div>
+                {/* a real bullet character, not a list marker: the picture is drawn with its own styles and no marker is guaranteed */}
+                <ul aria-label="Why level players are in this order" style={{ margin: 0, padding: 0, listStyle: 'none' }}>
+                  {tieReasons(s, rows).map((r) => (
+                    <li key={r} style={{ display: 'flex', gap: 8, marginTop: 3 }}>
+                      <span aria-hidden style={{ color: C.green, fontWeight: 800 }}>•</span>
+                      <span style={{ minWidth: 0 }}>{r}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {(extra.length > 0 || sum.biggestWin) && (
               <div style={{ paddingTop: 18, display: 'flex', gap: 10 }}>
                 {extra.map((h) => <Fact key={h.key} label={h.label.toUpperCase()} value={h.value} sub={h.sub} />)}

@@ -112,26 +112,44 @@ interface Ctx {
   games: Match[]
   recs: Map<string, UnitRecord>
 }
+export type StepName = 'h2hWins' | 'h2hPct' | 'overallDiff' | 'h2hDiff' | 'pointsScored'
 /** One tie-break: a number per unit of the group (bigger is better), or null when that unit has nothing to measure. `h2h` marks head-to-head steps. */
 interface Step {
+  name: StepName
   h2h: boolean
   measure: (group: Unit[], c: Ctx) => Array<number | null>
 }
 
-const h2hWins: Step = { h2h: true, measure: (g, c) => { const l = miniLeague(g, c.games); return g.map((u) => l.get(u.id)!.wins) } }
-const h2hPct: Step = { h2h: true, measure: (g, c) => { const l = miniLeague(g, c.games); return g.map((u) => { const h = l.get(u.id)!; return h.wins + h.losses === 0 ? null : h.wins / (h.wins + h.losses) }) } }
-const h2hDiff: Step = { h2h: true, measure: (g, c) => { const l = miniLeague(g, c.games); return g.map((u) => l.get(u.id)!.diff) } }
-const overallDiff: Step = { h2h: false, measure: (g, c) => g.map((u) => { const r = c.recs.get(u.id)!; return r.pf - r.pa }) }
-const pointsScored: Step = { h2h: false, measure: (g, c) => g.map((u) => c.recs.get(u.id)!.pf) }
+const h2hWins: Step = { name: 'h2hWins', h2h: true, measure: (g, c) => { const l = miniLeague(g, c.games); return g.map((u) => l.get(u.id)!.wins) } }
+const h2hPct: Step = { name: 'h2hPct', h2h: true, measure: (g, c) => { const l = miniLeague(g, c.games); return g.map((u) => { const h = l.get(u.id)!; return h.wins + h.losses === 0 ? null : h.wins / (h.wins + h.losses) }) } }
+const h2hDiff: Step = { name: 'h2hDiff', h2h: true, measure: (g, c) => { const l = miniLeague(g, c.games); return g.map((u) => l.get(u.id)!.diff) } }
+const overallDiff: Step = { name: 'overallDiff', h2h: false, measure: (g, c) => g.map((u) => { const r = c.recs.get(u.id)!; return r.pf - r.pa }) }
+const pointsScored: Step = { name: 'pointsScored', h2h: false, measure: (g, c) => g.map((u) => c.recs.get(u.id)!.pf) }
 
 const STEPS_A: Step[] = [h2hWins, h2hPct]
 const STEPS_B: Step[] = [h2hWins, overallDiff, h2hDiff, pointsScored]
 
 /**
+ * One time a tie-break separated a group, kept so the page can say WHY one player is above another using the numbers that REALLY decided it
+ * (not a tally made up afterwards: a group is split step by step and every smaller group is ranked again among its own members only).
+ */
+export interface Split {
+  step: StepName
+  /** The units that were equal when this step was applied: the group it measured. */
+  group: string[]
+  /** The sub-groups it produced, best first. Two units are in different places because of the split where they landed in different sub-groups. */
+  order: string[][]
+  /** What the step measured for each unit of the group (wins against the others, win %, points difference or points scored). */
+  value: Map<string, number | null>
+  /** For head-to-head steps: each unit's results against the OTHER units of this group (one result per opposing unit, as the ranking counts them). */
+  h2h?: Map<string, HeadToHead>
+}
+
+/**
  * Split an equal group into ordered sub-groups (best first). The first step that can tell the units apart is used, then every sub-group starts
  * again from the first step with only its own members. A group nothing can split comes back whole (they share a place).
  */
-function rankGroup(group: Unit[], steps: Step[], c: Ctx, byH2h: Set<string>): Unit[][] {
+function rankGroup(group: Unit[], steps: Step[], c: Ctx, byH2h: Set<string>, splits: Split[]): Unit[][] {
   if (group.length < 2) return [group]
   for (const step of steps) {
     const raw = step.measure(group, c)
@@ -143,7 +161,15 @@ function rankGroup(group: Unit[], steps: Step[], c: Ctx, byH2h: Set<string>): Un
     if (distinct.length < 2) continue
     distinct.sort((x, y) => y - x)
     if (step.h2h) for (const u of group) byH2h.add(u.id)
-    return distinct.flatMap((v) => rankGroup(group.filter((_u, i) => values[i] === v), steps, c, byH2h))
+    const parts = distinct.map((v) => group.filter((_u, i) => values[i] === v))
+    splits.push({
+      step: step.name,
+      group: group.map((u) => u.id),
+      order: parts.map((p) => p.map((u) => u.id)),
+      value: new Map(group.map((u, i) => [u.id, raw[i]])),
+      h2h: step.h2h ? miniLeague(group, c.games) : undefined,
+    })
+    return parts.flatMap((p) => rankGroup(p, steps, c, byH2h, splits))
   }
   return [group]
 }
@@ -153,6 +179,8 @@ export interface Ranked {
   keys: Map<string, number[]>
   /** Units whose place was settled by a head-to-head step (so the page can say so). */
   byHeadToHead: Set<string>
+  /** Every separation that happened inside a group equal on wins and win %, in the order it was made. */
+  splits: Split[]
   scored: boolean
 }
 
@@ -179,14 +207,15 @@ export function rankUnits(units: Unit[], matches: Match[]): Ranked {
 
   // 3.. head-to-head and (scored) point steps, inside each group equal on wins
   const byHeadToHead = new Set<string>()
-  const ordered: Unit[][] = tiedOnWins.flatMap((g) => rankGroup(g, scored ? STEPS_B : STEPS_A, c, byHeadToHead))
+  const splits: Split[] = []
+  const ordered: Unit[][] = tiedOnWins.flatMap((g) => rankGroup(g, scored ? STEPS_B : STEPS_A, c, byHeadToHead, splits))
   if (idle.length) ordered.push(idle)
 
   const keys = new Map<string, number[]>()
   ordered.forEach((group, i) => {
     for (const u of group) keys.set(u.id, [group === idle ? 0 : 1, ordered.length - i])
   })
-  return { keys, byHeadToHead, scored }
+  return { keys, byHeadToHead, splits, scored }
 }
 
 /** The units of a session: the players, or the teams in Fixed teams. */

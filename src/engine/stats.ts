@@ -1,5 +1,5 @@
 import type { Match, Player, Session } from './types'
-import { compareKeys, distinctGames, rankUnits, unitsOf } from './ranking'
+import { compareKeys, distinctGames, finishedGames, rankUnits, unitsOf, type Split, type StepName } from './ranking'
 
 export function pairKey(a: string, b: string): string {
   return a < b ? `${a}|${b}` : `${b}|${a}`
@@ -145,32 +145,89 @@ export function tieNote(rows: PlayerStat[]): string | null {
   return h2h ? `${base} ${line}` : base
 }
 
+/** One line of explanation: why `hi` is placed above `lo`, with the facts behind the sentence so a test can check them against the games. */
+export interface TieReason {
+  hi: string
+  lo: string
+  /** The tie-break that really separated the two (see ranking.ts), never one guessed afterwards. */
+  step: StepName
+  /** The players (or teams) that were still equal when that step ran. */
+  group: string[]
+  /** What the step measured for each of the two; `hiValue` is always strictly better than `loValue`. */
+  hiValue: number | null
+  loValue: number | null
+  text: string
+}
+
+const listOf = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`)
+const signed = (n: number) => (n > 0 ? `+${n}` : String(n))
+
 /**
- * Plain-language reasons for the order of players who have the SAME wins and the SAME win %. A reader sees "2-4, 2-4, 2-4" and wonders why one is
- * above another: the answer is the game(s) they played against each other. Each line names a neighbouring pair and the game that put one ahead
- * ("Jian is ahead of Luigi: Jian and partner beat Luigi in game 16"). Neighbours that share a place get no line (nothing separates them). Only the
- * pairs who actually met on opposite sides are explained; an order that came from a head-to-head tally across several players says so in general.
+ * Why each pair of neighbours who finished with the SAME wins and win %, but in different places, is in that order. The reason is read from the
+ * separation the ranking engine actually made (ranking.ts keeps a record of each one: which tie-break, who was still equal, what it measured), so the
+ * sentence and the table can never disagree. A tie-break only ever puts the better number first, so the numbers quoted always favour the player placed
+ * higher. Neighbours who share a place get no line (nothing separates them), and nor do pairs whose wins or win % differ (that is plain counting).
  */
-export function tieReasons(s: Session, rows: PlayerStat[]): string[] {
-  if (s.config.format === 'teams') return []
-  const places = placesOf(rows)
-  const games = distinctGames(s.matches).filter((m) => m.winner !== null)
+export function explainTies(s: Session, rows: PlayerStat[]): TieReason[] {
+  // The rows are either one per team (Fixed teams) or one per player: rank the same units the rows were ranked as, or the splits would not match them.
+  let units = unitsOf(s)
+  if (rows.some((r) => !units.some((u) => u.id === r.id))) units = s.players.map((p) => ({ id: p.id, members: [p.id] }))
+  const members = new Map(units.map((u) => [u.id, u.members]))
+  const { splits } = rankUnits(units, s.matches)
+  const games = finishedGames(s.matches)
   const gameNo = new Map(games.map((m) => [m.id, m.seq]))
-  const out: string[] = []
+  const nums = (g: Match[]) => g.map((m) => `game ${gameNo.get(m.id) ?? m.seq}`).join(', ')
+  const places = placesOf(rows)
+  const out: TieReason[] = []
   for (let i = 0; i + 1 < rows.length; i++) {
-    const hi = rows[i], lo = rows[i + 1]
     if (places[i] === places[i + 1]) continue
-    if (hi.wins !== lo.wins || hi.wins + hi.losses !== lo.wins + lo.losses || hi.wins + hi.losses === 0) continue // not level on wins and win %
-    if (!hi.byH2h) continue
-    const met = games.filter((m) => (m.a.includes(hi.id) && m.b.includes(lo.id)) || (m.b.includes(hi.id) && m.a.includes(lo.id)))
-    const beat = met.filter((m) => (m.winner === 'a') === m.a.includes(hi.id))
-    const lost = met.filter((m) => !beat.includes(m))
-    const nums = (g: Match[]) => g.map((m) => `game ${gameNo.get(m.id) ?? m.seq}`).join(', ')
-    if (beat.length && !lost.length) out.push(`${hi.name} is ahead of ${lo.name}: ${hi.name} won when they played each other (${nums(beat)}).`)
-    else if (met.length) out.push(`${hi.name} is ahead of ${lo.name}: head-to-head against the others on the same record (they met in ${nums(met)}).`)
-    else out.push(`${hi.name} is ahead of ${lo.name}: they never played each other, so the head-to-head record against the others on the same record decided it.`)
+    const hi = rows[i], lo = rows[i + 1]
+    const partOf = (sp: Split, id: string) => sp.order.findIndex((p) => p.includes(id))
+    const sp = splits.find((x) => x.group.includes(hi.id) && x.group.includes(lo.id) && partOf(x, hi.id) !== partOf(x, lo.id))
+    if (!sp || partOf(sp, hi.id) > partOf(sp, lo.id)) continue
+    const hv = sp.value.get(hi.id) ?? null, lv = sp.value.get(lo.id) ?? null
+
+    const hiM = members.get(hi.id) ?? [], loM = members.get(lo.id) ?? []
+    const side = (m: Match, ids: string[]) => m.a.some((x) => ids.includes(x)) ? 'a' : m.b.some((x) => ids.includes(x)) ? 'b' : null
+    const met = games.filter((m) => { const x = side(m, hiM), y = side(m, loM); return x !== null && y !== null && x !== y })
+    const wonAll = met.length > 0 && met.every((m) => m.winner === side(m, hiM))
+    const groupRows = rows.filter((r) => sp.group.includes(r.id))
+    const names = groupRows.map((r) => r.name)
+    const who = names.length <= 4 ? listOf(names) : `${names.length} ${units.some((u) => u.members.length > 1) ? 'teams' : 'players'}`
+    const records = new Set(groupRows.map((r) => `${r.wins}-${r.losses}`))
+    const among = `among ${who}${records.size === 1 ? ` (all ${[...records][0]})` : ''}`
+    const pair = sp.group.length === 2
+    const A = hi.name, B = lo.name
+    // In doubles, one game against two rivals from the group counts once for EACH of them (that is how the ranking counts), so a number can be bigger than the games played.
+    const perRival = s.config.format === 'doubles' && !pair ? ' (a win over two of them counts for each)' : ''
+
+    let body: string
+    if (wonAll && (sp.step === 'h2hWins' || sp.step === 'h2hPct')) {
+      // the plain case a reader understands at once: they met, and the player placed higher won every time
+      body = met.length === 1 ? `${A} won when they played each other (${nums(met)}).` : `${A} won every time they played each other (${nums(met)}).`
+    } else if (sp.step === 'h2hWins') {
+      const a = hv as number, b = lv as number
+      body = pair
+        ? `${A} won ${a} of the ${a + b} games they played each other (${nums(met)}).`
+        : `${among}, ${A} beat the others ${a} time${a === 1 ? '' : 's'} and ${B} ${b === 0 ? 'never' : `${b} time${b === 1 ? '' : 's'}`}${perRival}${met.length ? ` (they met in ${nums(met)})` : ''}.`
+    } else if (sp.step === 'h2hPct') {
+      const rec = (id: string) => { const x = sp.h2h?.get(id); return x && x.wins + x.losses > 0 ? `${x.wins}-${x.losses}` : null }
+      body = `${among}, with the same number of head-to-head wins, ${A} lost fewer: ${A} went ${rec(hi.id)} against the others and ${B} ${rec(lo.id) ?? 'played none of them'}${perRival}.`
+    } else if (sp.step === 'overallDiff') {
+      body = `${met.length ? 'they were equal on head-to-head wins' : 'they did not play each other'}, so the points difference over the night decided it (${A} ${signed(hv as number)}, ${B} ${signed(lv as number)}).`
+    } else if (sp.step === 'h2hDiff') {
+      body = `they were equal on head-to-head wins and on the points difference over the night, so the points difference in ${pair ? 'the games between them' : 'their games against the others'} decided it (${A} ${signed(hv as number)}, ${B} ${signed(lv as number)}).`
+    } else {
+      body = `they were equal on everything else, so the points scored over the night decided it (${A} ${hv}, ${B} ${lv}).`
+    }
+    out.push({ hi: hi.id, lo: lo.id, step: sp.step, group: sp.group, hiValue: hv, loValue: lv, text: `${A} is ahead of ${B}: ${body}` })
   }
   return out
+}
+
+/** The sentences of explainTies, ready to print under the standings (on the screen and in the saved pictures). */
+export function tieReasons(s: Session, rows: PlayerStat[]): string[] {
+  return explainTies(s, rows).map((r) => r.text)
 }
 
 /**
