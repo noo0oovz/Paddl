@@ -146,7 +146,9 @@ function Half({
             <span aria-hidden className={`pointer-events-none absolute top-1/2 left-2 h-[46%] w-[3px] -translate-y-1/2 rounded-full ${teamNo === 1 ? 'bg-accent' : 'bg-team2'}`} />
             <span
               data-fit-text
-              className={`block w-full overflow-hidden font-bold tracking-tight text-ellipsis whitespace-nowrap ${king ? 'text-green-200' : 'text-white'}`}
+              // The size is fitted for ONE line (useFitText), so ordinary names are untouched. A name too long for one line even at the smallest size (a full name on a
+              // 1366x768 laptop, or any long name on a phone) wraps between its words onto a second line instead of ending in "…", so nobody's name is cut off.
+              className={`block w-full overflow-hidden font-bold tracking-tight [overflow-wrap:break-word] ${fontSize <= 13.5 ? 'line-clamp-2' : 'text-ellipsis whitespace-nowrap'} ${king ? 'text-green-200' : 'text-white'}`}
               style={{ fontSize, lineHeight: 1.1 }}
               title={n}
             >
