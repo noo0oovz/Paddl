@@ -10,7 +10,7 @@ import { reopenSession } from '../engine/session'
 import { removeSession, updateActive } from '../store'
 import { placeLabels } from './Standings'
 import { HistorySection, Highlights, ParticipationSection, Podium, StandingsSection, StatStrip, minutes } from './ResultsView'
-import { CourtLines } from './art'
+import { ScreenTitle } from './TeamPanel'
 import ThemeSwitch from './ThemeSwitch'
 import { useConfirm } from './Confirm'
 import { resultsCsv } from '../lib/csv'
@@ -327,13 +327,9 @@ export default function Summary({ s, onBack }: { s: Session; onBack: () => void 
         <ThemeSwitch />
       </div>
 
-      <header className="card relative overflow-hidden px-5 pt-6 pb-5">
-        <CourtLines className="pointer-events-none absolute -right-24 -top-10 w-60 text-slate-400/10 [mask-image:linear-gradient(to_left,#000,transparent_85%)] dark:text-accent/[0.08]" />
-        <div className="relative">
-          <div className="flex items-center gap-2 text-xs font-black tracking-[0.25em] text-brand"><span className="live-dot" /> FINAL RESULTS</div>
-          <h1 className="mt-1 text-3xl font-black tracking-tight sm:text-4xl">{s.name}</h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{fmtDate(s.createdAt)}</p>
-        </div>
+      <header>
+        <div className="mb-1 flex items-center gap-2 text-[11px] font-medium tracking-[0.18em] text-brand uppercase"><span className="live-dot" /> FINAL RESULTS</div>
+        <ScreenTitle title={s.name} sub={fmtDate(s.createdAt)} />
       </header>
 
       <Podium rows={rows} />
@@ -341,15 +337,15 @@ export default function Summary({ s, onBack }: { s: Session; onBack: () => void 
 
       {recapAwards.length > 0 && (
         <section className="mt-6">
-          <h2 className="mb-2 flex items-center gap-2 text-lg font-black tracking-tight"><Sparkles size={18} className="text-amber-400" /> Session awards</h2>
+          <h2 className="mb-2 flex items-center gap-2 text-[15px] font-semibold tracking-tight"><Sparkles size={18} className="text-brand" /> Session awards</h2>
           <div className="grid gap-2 sm:grid-cols-2">
             {recapAwards.map((a) => (
-              <div key={a.id} className="card paddl-in relative flex items-start gap-3 overflow-hidden p-3">
+              <div key={a.id} className="card-flat paddl-in relative flex items-start gap-3 overflow-hidden !rounded-[22px] p-3">
                 <span aria-hidden className="absolute inset-y-0 left-0 w-1 bg-accent/70" />
                 <div className="pl-1 text-3xl leading-none">{a.emoji}</div>
                 <div className="min-w-0">
-                  <div className="text-xs font-black tracking-wider text-slate-500 uppercase dark:text-slate-400">{a.title}</div>
-                  <div className="font-black break-words">{a.winner}</div>
+                  <div className="text-[11px] font-medium tracking-[0.09em] text-slate-500 uppercase dark:text-slate-400">{a.title}</div>
+                  <div className="text-[15px] font-medium break-words">{a.winner}</div>
                   <div className="text-sm text-slate-500 dark:text-slate-400">{a.detail}</div>
                 </div>
               </div>
@@ -366,7 +362,7 @@ export default function Summary({ s, onBack }: { s: Session; onBack: () => void 
       {/* Share panel: the saved pictures are made from this same data. */}
       <section className="card relative mt-6 overflow-hidden p-4">
         <span aria-hidden className="absolute inset-x-0 top-0 h-0.5 bg-accent shadow-[0_0_14px_rgba(247,198,21,0.9)]" />
-        <h2 className="flex items-center gap-2 text-lg font-black tracking-tight">📸 Share the results</h2>
+        <h2 className="flex items-center gap-2 text-[15px] font-semibold tracking-tight">📸 Share the results</h2>
         <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">Save pictures for the group chat: standings, games played, match history and the awards.</p>
         <div className="mt-3 flex gap-2">
           <button className="btn-primary flex-1 !min-h-12" onClick={saveAll} disabled={busy}><Download size={18} /> {busy ? 'Creating…' : `Save images (${pictureCount})`}</button>
@@ -393,7 +389,7 @@ export default function Summary({ s, onBack }: { s: Session; onBack: () => void 
         {PARTS.map((p, i) => (
           <div key={p.id}>
             <div className="mb-1.5 flex items-center justify-between">
-              <div className="text-sm font-bold">{i + 1}. {p.label}</div>
+              <div className="text-sm font-semibold">{i + 1}. {p.label}</div>
               <button className="btn-soft !min-h-9 !px-3" onClick={() => saveOne(p.id, i + 1)} disabled={busy}><Download size={15} /> Save</button>
             </div>
             <div className="overflow-x-auto rounded-2xl border border-slate-200 shadow-sm dark:border-white/10">
@@ -408,7 +404,7 @@ export default function Summary({ s, onBack }: { s: Session; onBack: () => void 
       <div className="mt-8 space-y-2">
         <button className="btn-soft w-full" onClick={() => updateActive((x) => reopenSession(x))}>↩️ Ended by mistake? Reopen this session</button>
         <button
-          className="btn-ghost w-full text-red-600"
+          className="btn-ghost w-full text-red-600 dark:text-red-400"
           onClick={() => ask({ title: 'Delete this session?', body: 'Its results and match history are removed for good. This cannot be undone.', confirmLabel: 'Delete it', danger: true, onConfirm: () => { removeSession(s.id); onBack() } })}
         >
           <Trash2 size={16} /> Delete this session

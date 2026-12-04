@@ -44,18 +44,18 @@ export default function Tour({ onDone }: { onDone: () => void }) {
   useDialog(box, finish)
 
   return (
-    <div ref={box} aria-modal="true" className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-950/80 p-4 backdrop-blur-md sm:items-center" role="dialog" aria-label="Welcome tour">
-      <div className="sheet-in card w-full max-w-md p-6 text-center">
+    <div ref={box} aria-modal="true" className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-950/75 p-4 backdrop-blur-md sm:items-center" role="dialog" aria-label="Welcome tour">
+      <div className="sheet-in glass-strong w-full max-w-md rounded-[32px] p-6 text-center">
         <div className="mx-auto mb-2 flex h-28 items-center justify-center text-slate-500 dark:text-slate-300">
           {step.scene === 'logo' ? <Logo size={96} /> : <Illustration scene={step.scene} />}
         </div>
         <div className="text-3xl">{step.emoji}</div>
-        <h2 className="mt-1 text-2xl font-extrabold tracking-tight">{step.title}</h2>
+        <h2 className="mt-1 text-2xl font-semibold tracking-tight">{step.title}</h2>
         <p className="mt-2 text-slate-600 dark:text-slate-300">{step.text}</p>
 
         <div className="mt-5 flex items-center justify-center gap-1.5" aria-label={`Step ${i + 1} of ${STEPS.length}`}>
           {STEPS.map((_, n) => (
-            <span key={n} className={`h-1.5 rounded-full transition-all ${n === i ? 'w-6 bg-accent shadow-[0_0_10px_rgba(247,198,21,0.8)]' : 'w-1.5 bg-slate-300 dark:bg-slate-600'}`} />
+            <span key={n} className={`h-1.5 rounded-full transition-all ${n === i ? 'w-6 bg-accent shadow-[0_0_10px_rgba(247,198,21,0.8)]' : 'w-1.5 bg-slate-400/50 dark:bg-white/25'}`} />
           ))}
         </div>
 

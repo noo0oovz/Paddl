@@ -39,7 +39,7 @@ export default function VoiceSheet({ onClose }: { onClose: () => void }) {
         <div>
           <div className="label">Voice</div>
           {voices.length === 0 ? (
-            <p className="rounded-xl bg-amber-100 px-3 py-2 text-sm font-medium text-amber-900 dark:bg-amber-950/50 dark:text-amber-200">
+            <p className="rounded-2xl border border-amber-500/30 bg-amber-100 px-3 py-2 text-sm font-medium text-amber-900 dark:bg-amber-950/50 dark:text-amber-200">
               This device has not loaded any voices yet. Wait a moment and reopen this, or check your device&apos;s text-to-speech settings.
             </p>
           ) : (
@@ -49,10 +49,10 @@ export default function VoiceSheet({ onClose }: { onClose: () => void }) {
                   role="radio"
                   aria-checked={!current}
                   onClick={() => { setVoiceName(null); force((n) => n + 1); speak(SAMPLE) }}
-                  className={`flex w-full items-center justify-between gap-2 rounded-xl border-2 px-3 py-2.5 text-left text-sm transition ${!current ? 'border-accent bg-accent/10' : 'border-slate-200 dark:border-white/10'}`}
+                  className={`card-flat flex min-h-11 w-full items-center justify-between gap-2 px-3 py-2.5 text-left text-sm transition ${!current ? '!border-accent !bg-accent/10' : ''}`}
                 >
-                  <span><span className="font-bold">Automatic</span><span className="block text-xs text-slate-500 dark:text-slate-400">Best available: {best}</span></span>
-                  {!current && <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-black text-accent-ink">In use</span>}
+                  <span><span className="font-semibold">Automatic</span><span className="block text-xs text-slate-500 dark:text-slate-400">Best available: {best}</span></span>
+                  {!current && <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-accent-ink">In use</span>}
                 </button>
               </li>
               {voices.map((v, i) => (
@@ -61,13 +61,13 @@ export default function VoiceSheet({ onClose }: { onClose: () => void }) {
                     role="radio"
                     aria-checked={current === v.name}
                     onClick={() => { setVoiceName(v.name); force((n) => n + 1); speak(SAMPLE) }}
-                    className={`flex w-full items-center justify-between gap-2 rounded-xl border-2 px-3 py-2.5 text-left text-sm transition ${current === v.name ? 'border-accent bg-accent/10' : 'border-slate-200 dark:border-white/10'}`}
+                    className={`card-flat flex min-h-11 w-full items-center justify-between gap-2 px-3 py-2.5 text-left text-sm transition ${current === v.name ? '!border-accent !bg-accent/10' : ''}`}
                   >
                     <span className="min-w-0">
-                      <span className="block truncate font-semibold">{v.name}</span>
+                      <span className="block truncate font-medium">{v.name}</span>
                       <span className="block text-xs text-slate-500 dark:text-slate-400">{v.lang}{i === 0 ? ' · sounds most natural' : ''}</span>
                     </span>
-                    {current === v.name && <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-black text-accent-ink">In use</span>}
+                    {current === v.name && <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-accent-ink">In use</span>}
                   </button>
                 </li>
               ))}

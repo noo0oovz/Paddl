@@ -11,7 +11,8 @@ import { buzz } from '../lib/haptics'
 import { UNLOCK_HOLD_MS, elapsed, fmtTime, gameIsArmed, join, plural, useNow } from '../lib/util'
 import { useHold } from '../lib/useHold'
 import { undo, updateActive, useData } from '../store'
-import { CourtLines, PaddleBall, Vs } from './art'
+import { CourtLines, PaddleBall } from './art'
+import { TeamPanel, VsMark } from './TeamPanel'
 import VoiceSheet from './VoiceSheet'
 import BoardCourt from './BoardCourt'
 import { courtCall, upNextCall } from '../lib/announce'
@@ -140,17 +141,17 @@ export default function Board({ s, onClose }: { s: Session; onClose: () => void 
     setToast(null)
   }
 
-  const iconBtn = 'btn border border-white/10 bg-white/5 text-white hover:bg-white/10'
+  const iconBtn = 'btn border border-white/15 bg-[var(--glass-flat)] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] hover:bg-white/10'
 
   return (
-    <div ref={boardRef} className="board-scroll fixed inset-x-0 top-0 z-[60] overflow-y-auto overscroll-contain bg-slate-950 p-4 text-white sm:p-6" style={{ height: '100dvh', touchAction: 'pan-y', WebkitOverflowScrolling: 'touch' }} role="dialog" aria-modal="true" aria-label="Court board">
-      <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 bg-[radial-gradient(50rem_30rem_at_10%_-10%,rgba(247,198,21,0.12),transparent_60%),radial-gradient(50rem_30rem_at_100%_0%,rgba(34,211,238,0.12),transparent_60%)]" />
+    <div ref={boardRef} className="board-scroll fixed inset-x-0 top-0 z-[60] overflow-y-auto overscroll-contain bg-[#0a0c12] p-4 text-white sm:p-6" style={{ height: '100dvh', touchAction: 'pan-y', WebkitOverflowScrolling: 'touch' }} role="dialog" aria-modal="true" aria-label="Court board">
+      <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 bg-[radial-gradient(50rem_30rem_at_8%_-10%,rgba(247,198,21,0.1),transparent_60%),radial-gradient(46rem_28rem_at_100%_0%,rgba(127,208,255,0.07),transparent_60%),linear-gradient(180deg,#0d1019,#0a0c12_40%,#07090e)]" />
       <div className="mx-auto max-w-[1600px]">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
-            <div className="flex items-center gap-2 text-xs font-bold tracking-[0.25em] text-accent"><span className="live-dot" /> PADDL · LIVE BOARD</div>
-            <div className="truncate text-2xl font-black tracking-tight sm:text-4xl">{s.name}</div>
-            <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-base font-semibold text-slate-300 sm:text-lg" aria-label="Session summary">
+            <div className="flex items-center gap-2 text-[11px] font-semibold tracking-[0.25em] text-accent"><span className="live-dot" /> PADDL · LIVE BOARD</div>
+            <div className="title-display truncate text-3xl sm:text-5xl">{s.name}</div>
+            <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-base font-medium text-slate-300 sm:text-lg" aria-label="Session summary">
               <span className="tabular-nums text-white">{fmtTime(now)}</span>
               <span>{plural(stats.games, 'game')} played</span>
               <span>{stats.playing} playing</span>
@@ -170,10 +171,10 @@ export default function Board({ s, onClose }: { s: Session; onClose: () => void 
               <button
                 onPointerDown={startHold} onPointerUp={cancelHold} onPointerLeave={cancelHold} onPointerCancel={cancelHold} onBlur={cancelHold}
                 onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); startHold() } }} onKeyUp={cancelHold}
-                className="btn relative overflow-hidden border border-amber-400/60 bg-amber-400/15 text-amber-200 select-none" style={{ touchAction: 'none' }}
+                className="btn relative overflow-hidden border border-amber-400/60 bg-[#2b1500] text-amber-200 select-none" style={{ touchAction: 'none' }}
                 aria-label="Locked. Press and hold to unlock" aria-pressed title="Locked: taps on winners are ignored. Press and hold to unlock."
               >
-                <span aria-hidden className="absolute inset-y-0 left-0 bg-amber-400/40" style={{ width: `${hold * 100}%` }} />
+                <span aria-hidden className="absolute inset-y-0 left-0 bg-amber-400/45" style={{ width: `${hold * 100}%` }} />
                 <Lock size={20} className="relative" /> <span className="relative">Hold to unlock</span>
               </button>
             ) : (
@@ -190,7 +191,7 @@ export default function Board({ s, onClose }: { s: Session; onClose: () => void 
         </div>
 
         {s.courts.some((c) => c.match) && !display && (
-          <p className={`mb-3 text-sm font-semibold ${locked ? 'text-amber-300' : 'text-slate-300'}`}>{locked ? '🔒 Locked: touching a team does nothing. Press and hold the lock button to unlock.' : '👆 Press and hold the winning team for 1 second to record the result and start the next match.'}</p>
+          <p className={`mb-3 text-sm font-medium ${locked ? 'text-amber-300' : 'text-slate-300'}`}>{locked ? '🔒 Locked: touching a team does nothing. Press and hold the lock button to unlock.' : '👆 Press and hold the winning team for 1 second to record the result and start the next match.'}</p>
         )}
 
         <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -201,15 +202,15 @@ export default function Board({ s, onClose }: { s: Session; onClose: () => void 
               const riv = m ? rivalryFor(s, m.a, m.b) : null
               const mins = m ? Math.max(0, now - m.startedAt) / 60000 : 0
               const pct = m ? Math.min(100, (mins / TIME_MARK_MIN) * 100) : 100
-              const barColor = !m ? 'bg-slate-700' : mins >= TIME_MARK_MIN ? 'bg-red-600' : mins >= 10 ? 'bg-amber-400' : 'bg-accent'
+              const barColor = !m ? 'bg-slate-700' : mins >= TIME_MARK_MIN ? 'bg-red-600' : mins >= 10 ? 'bg-amber-400' : 'bg-sky-500'
               return (
-                <section key={`${c.id}:${m ? m.startedAt : 'idle'}`} className="paddl-in court-new relative flex flex-col overflow-hidden rounded-3xl border border-white/10 bg-white/[0.04] backdrop-blur-md">
+                <section key={`${c.id}:${m ? m.startedAt : 'idle'}`} className="paddl-in court-new card-flat relative flex flex-col overflow-hidden !rounded-[22px] !border-white/15 !bg-[rgba(16,19,27,0.82)]">
                   <div className="relative flex items-center justify-between border-b border-white/10 px-5 py-3">
                     <span aria-hidden className="absolute inset-x-0 top-0 h-1.5 bg-white/10" />
                     <span aria-hidden title={m ? `${Math.floor(mins)} min on court` : undefined} className={`absolute top-0 left-0 h-1.5 transition-[width] duration-1000 ${barColor}`} style={{ width: `${pct}%` }} />
-                    <h2 className="flex items-center gap-2 text-2xl font-black tracking-tight sm:text-3xl"><PaddleBall size={30} glow={false} /> {c.name}</h2>
-                    <div className="flex items-center gap-2 text-sm font-semibold text-slate-200">
-                      {c.tags?.map((t) => <span key={t} className="rounded-full bg-white/10 px-2.5 py-1">{COURT_TAGS[t].emoji} {COURT_TAGS[t].label}</span>)}
+                    <h2 className="flex items-center gap-2 text-2xl font-semibold tracking-tight sm:text-3xl"><PaddleBall size={30} glow={false} /> {c.name}</h2>
+                    <div className="flex items-center gap-2 text-sm font-medium text-slate-200">
+                      {c.tags?.map((t) => <span key={t} className="rounded-full border border-white/15 bg-white/10 px-2.5 py-1">{COURT_TAGS[t].emoji} {COURT_TAGS[t].label}</span>)}
                       {m && <span className="tabular-nums">⏱ {elapsed(m.startedAt, now)}</span>}
                     </div>
                   </div>
@@ -229,12 +230,12 @@ export default function Board({ s, onClose }: { s: Session; onClose: () => void 
                         onClick={() => announce(c.id, courtCall(c.name, m.a.map((id) => nameOf(s, id)), m.b.map((id) => nameOf(s, id))))}
                         aria-label={speakingId === c.id ? `Stop announcing ${c.name}` : `Call out ${c.name}`}
                         aria-pressed={speakingId === c.id}
-                        className={`btn border border-white/10 bg-white/5 text-white hover:bg-white/10 ${speakingId === c.id ? 'speaking-pulse !border-accent !bg-accent/15 !text-accent' : ''}`}
+                        className={`btn border border-white/15 bg-white/[0.07] text-white hover:bg-white/10 ${speakingId === c.id ? 'speaking-pulse !border-accent !bg-accent/15 !text-accent' : ''}`}
                       >
                         <Volume2 size={20} /> {speakingId === c.id ? 'Calling out… tap to stop' : 'Call out this court'}
                       </button>
-                      {call && <div className="flex items-center gap-2 rounded-xl bg-amber-500/15 px-4 py-2 text-lg font-bold text-amber-300"><Crown size={20} /> {call}</div>}
-                      {riv && <div className="rounded-xl bg-sky-500/15 px-4 py-2 text-base font-semibold text-sky-300">{riv.text}</div>}
+                      {call && <div className="flex items-center gap-2 rounded-2xl border border-amber-400/30 bg-amber-500/15 px-4 py-2 text-lg font-semibold text-amber-300"><Crown size={20} /> {call}</div>}
+                      {riv && <div className="rounded-2xl border border-sky-500/30 bg-sky-500/15 px-4 py-2 text-base font-medium text-sky-300">{riv.text}</div>}
                     </div>
                   ) : (
                     <div className="relative p-10 text-center text-xl text-slate-400">
@@ -248,21 +249,21 @@ export default function Board({ s, onClose }: { s: Session; onClose: () => void 
           </div>
 
           <aside className="space-y-4">
-            <section className="rounded-3xl border border-amber-400/40 bg-amber-400/[0.04] p-5 shadow-[0_0_40px_-18px_rgba(255,194,51,0.6)]">
+            <section className="rounded-[22px] border border-accent/35 bg-[rgba(24,21,10,0.86)] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_0_40px_-18px_rgba(247,198,21,0.55)]">
               <div className="mb-3 flex items-center justify-between gap-2">
-                <h2 className="text-2xl font-black tracking-tight text-amber-300">⏭ ON DECK</h2>
+                <h2 className="text-2xl font-semibold tracking-tight text-accent">⏭ ON DECK</h2>
                 {upcoming[0] && (
                   <button
                     onClick={() => announce('next', upNextCall(upcoming[0].a.map((id) => nameOf(s, id)), upcoming[0].b ? upcoming[0].b.map((id) => nameOf(s, id)) : null))}
                     aria-label={speakingId === 'next' ? 'Stop announcing the next match' : 'Call out the next match'}
                     aria-pressed={speakingId === 'next'}
-                    className={`btn border border-amber-400/40 bg-amber-400/10 text-amber-200 hover:bg-amber-400/20 ${speakingId === 'next' ? 'speaking-pulse !border-accent !bg-accent/15 !text-accent' : ''}`}
+                    className={`btn border border-accent/40 bg-accent/10 text-accent hover:bg-accent/20 ${speakingId === 'next' ? 'speaking-pulse !border-accent !bg-accent/15 !text-accent' : ''}`}
                   >
                     <Volume2 size={20} /> {speakingId === 'next' ? 'Stop' : 'Call out'}
                   </button>
                 )}
               </div>
-              {s.config.mode === 'mystery' && <p className="-mt-2 mb-3 text-sm font-semibold text-amber-200/80">Mystery mix: teams are a surprise when the game starts.</p>}
+              {s.config.mode === 'mystery' && <p className="-mt-2 mb-3 text-sm font-medium text-amber-200/80">Mystery mix: teams are a surprise when the game starts.</p>}
               {upcoming.length === 0 ? (
                 <p className="text-lg text-slate-400">{waiting.length === 0 ? '✅ Everyone is on court.' : 'Waiting for enough players.'}</p>
               ) : (
@@ -270,20 +271,36 @@ export default function Board({ s, onClose }: { s: Session; onClose: () => void 
                   {upcoming.map((m, i) => {
                     const t = etaText(eta.get(m.a[0]))
                     return (
-                      <li key={i} className={`rounded-2xl p-4 ${i === 0 ? 'bg-amber-400/15 ring-2 ring-amber-400/60' : 'bg-white/5'}`}>
-                        <div className="mb-1 flex items-center justify-between text-sm font-bold tracking-wider text-slate-400">
+                      <li key={i} className={`rounded-2xl border p-4 ${i === 0 ? 'border-accent/50 bg-accent/[0.12] ring-2 ring-accent/50' : 'border-white/10 bg-white/[0.05]'}`}>
+                        <div className="mb-2 flex items-center justify-between text-[11px] font-medium tracking-[0.09em] text-slate-400">
                           <span>{i === 0 ? 'UP NEXT' : `THEN #${i + 1}`}</span>
                           {t && <span className="text-amber-300">⏱ {t}</span>}
                         </div>
-                        <div className="text-2xl font-extrabold leading-tight [overflow-wrap:anywhere]">{join(m.a.map((id) => nameOf(s, id)))}</div>
-                        {m.b ? (
-                          <>
-                            <div className="my-1 flex"><Vs /></div>
-                            <div className="text-2xl font-extrabold leading-tight [overflow-wrap:anywhere]">{join(m.b.map((id) => nameOf(s, id)))}</div>
-                          </>
-                        ) : (
-                          <div className="text-base text-slate-400">challenging the winners</div>
-                        )}
+                        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch gap-1.5">
+                          <TeamPanel team={1} className="!px-3 !py-2.5">
+                            {m.a.map((id) => (
+                              <div key={id} className="flex min-w-0 items-center gap-2">
+                                <span aria-hidden className="h-6 w-[3px] shrink-0 rounded-full bg-accent" />
+                                <span className="min-w-0 text-xl leading-tight font-medium [overflow-wrap:anywhere]">{nameOf(s, id)}</span>
+                              </div>
+                            ))}
+                          </TeamPanel>
+                          {m.b ? (
+                            <>
+                              <VsMark />
+                              <TeamPanel team={2} className="!px-3 !py-2.5">
+                                {m.b.map((id) => (
+                                  <div key={id} className="flex min-w-0 items-center gap-2">
+                                    <span aria-hidden className="h-6 w-[3px] shrink-0 rounded-full bg-team2" />
+                                    <span className="min-w-0 text-xl leading-tight font-medium [overflow-wrap:anywhere]">{nameOf(s, id)}</span>
+                                  </div>
+                                ))}
+                              </TeamPanel>
+                            </>
+                          ) : (
+                            <div className="col-span-2 self-center pl-2 text-base text-slate-400">challenging the winners</div>
+                          )}
+                        </div>
                       </li>
                     )
                   })}
@@ -292,14 +309,14 @@ export default function Board({ s, onClose }: { s: Session; onClose: () => void 
             </section>
 
             {waiting.length > 0 && (
-              <section className="rounded-3xl border border-white/10 bg-white/[0.04] p-5">
-                <h2 className="mb-3 text-lg font-bold tracking-wider text-slate-400">🕘 WAITING LINE</h2>
+              <section className="card-flat !rounded-[22px] !bg-[rgba(16,19,27,0.82)] p-5">
+                <h2 className="mb-3 text-[13px] font-medium tracking-[0.09em] text-slate-400">🕘 WAITING LINE</h2>
                 <div className="flex flex-wrap gap-2">
                   {waiting.map((u, i) => {
                     const t = etaText(eta.get(u.ids[0]))
                     const w = waitText(groupWaitMs(s, u.ids, now))
                     return (
-                      <span key={u.key} className={`max-w-full rounded-full border px-4 py-2 text-lg font-semibold [overflow-wrap:anywhere] ${longest?.index === i ? 'border-accent/70 bg-accent/10' : 'border-white/10 bg-white/5'}`}>
+                      <span key={u.key} className={`max-w-full rounded-full border px-4 py-2 text-lg font-medium shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] [overflow-wrap:anywhere] ${longest?.index === i ? 'border-accent/70 bg-accent/10' : 'border-white/15 bg-white/[0.06]'}`}>
                         {u.ids.map((id) => nameOf(s, id)).join(' & ')}
                         {w && <span className="ml-2 text-sm font-medium text-slate-300">{w}</span>}
                         {t && <span className="ml-2 text-sm font-medium text-slate-400">{t}</span>}
@@ -315,14 +332,14 @@ export default function Board({ s, onClose }: { s: Session; onClose: () => void 
 
       {voiceOpen && <VoiceSheet onClose={() => setVoiceOpen(false)} />}
       {nudge && (
-        <div role="status" className="paddl-in fixed inset-x-4 bottom-4 z-[70] mx-auto flex max-w-xl items-center gap-3 rounded-2xl border border-amber-400/50 bg-slate-900/95 px-4 py-3 text-amber-200 backdrop-blur-xl">
-          <Lock size={20} className="shrink-0" /> <span className="text-base font-bold">The board is locked. Press and hold the lock button to unlock it.</span>
+        <div role="status" className="paddl-in fixed inset-x-4 bottom-4 z-[70] mx-auto flex max-w-xl items-center gap-3 rounded-2xl border border-amber-400/50 bg-[#1c120a] px-4 py-3 text-amber-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.15),0_12px_32px_-12px_rgba(0,0,0,0.8)]">
+          <Lock size={20} className="shrink-0" /> <span className="text-base font-semibold">The board is locked. Press and hold the lock button to unlock it.</span>
         </div>
       )}
       {toast && (
-        <div key={toast.id} role="status" className="paddl-in fixed inset-x-4 bottom-4 z-[70] mx-auto flex max-w-xl items-center gap-3 rounded-2xl border border-accent/40 bg-slate-900/95 px-4 py-3 shadow-[0_0_40px_-10px_rgba(247,198,21,0.6)] backdrop-blur-xl">
+        <div key={toast.id} role="status" className="paddl-in fixed inset-x-4 bottom-4 z-[70] mx-auto flex max-w-xl items-center gap-3 rounded-2xl border border-accent/40 bg-[#141620] px-4 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_0_40px_-10px_rgba(247,198,21,0.55)]">
           <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent text-accent-ink"><Check size={18} /></span>
-          <span className="min-w-0 flex-1 truncate text-base font-bold">🏆 {toast.text}</span>
+          <span className="min-w-0 flex-1 truncate text-base font-semibold">🏆 {toast.text}</span>
           <button onClick={doUndo} className="btn-toast !min-h-10 shrink-0 !px-4"><Undo2 size={16} /> Undo</button>
         </div>
       )}

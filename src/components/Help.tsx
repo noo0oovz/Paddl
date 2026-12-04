@@ -6,13 +6,13 @@ import { Sheet } from './ui'
 function Topic({ emoji, title, children, open: initial = false }: { emoji: string; title: string; children: ReactNode; open?: boolean }) {
   const [open, setOpen] = useState(initial)
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white/50 dark:border-white/10 dark:bg-white/[0.03]">
-      <button className="flex w-full items-center gap-3 px-4 py-3 text-left" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+    <div className="card-flat">
+      <button className="flex min-h-12 w-full items-center gap-3 px-4 py-3 text-left" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
         <span className="text-xl">{emoji}</span>
-        <span className="flex-1 font-bold">{title}</span>
-        <ChevronDown size={18} className={`text-slate-400 transition ${open ? 'rotate-180' : ''}`} />
+        <span className="flex-1 text-[15px] font-semibold">{title}</span>
+        <ChevronDown size={18} className={`text-brand transition ${open ? 'rotate-180' : ''}`} />
       </button>
-      {open && <div className="space-y-2 px-4 pb-4 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{children}</div>}
+      {open && <div className="space-y-2 border-t border-[var(--glass-line)] px-4 pt-3 pb-4 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{children}</div>}
     </div>
   )
 }

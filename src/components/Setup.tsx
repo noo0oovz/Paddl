@@ -5,6 +5,7 @@ import { DEFAULT_CONFIG, FORMAT_INFO, MODE_INFO, type Config, type Format, type 
 import { addSession, useData } from '../store'
 import { Segmented, Stepper, Toggle } from './ui'
 import ThemeSwitch from './ThemeSwitch'
+import { ScreenTitle } from './TeamPanel'
 import { isEnter } from '../lib/util'
 
 const LEVELS = [2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5]
@@ -102,9 +103,9 @@ export default function Setup({ onCancel }: { onCancel: () => void }) {
         <button className="btn-ghost -ml-3" onClick={onCancel}><ArrowLeft size={18} /> Back</button>
         <ThemeSwitch />
       </div>
-      <h1 className="text-2xl font-extrabold">New session</h1>
+      <ScreenTitle title="New session" sub="Pick a format, add the players, and start." />
 
-      <div className="mt-5 space-y-5">
+      <div className="mt-5 space-y-4">
         <section className="card p-4">
           <label className="label" htmlFor="sname">Session name</label>
           <input id="sname" className="input" placeholder="Saturday open play" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
@@ -128,11 +129,11 @@ export default function Setup({ onCancel }: { onCancel: () => void }) {
                   type="button"
                   onClick={() => set({ mode: m })}
                   aria-pressed={cfg.mode === m}
-                  className={`rounded-xl border p-3 text-left transition ${
-                    cfg.mode === m ? 'border-green-600 bg-green-50 ring-2 ring-green-600/30 dark:bg-green-950/40' : 'border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800'
+                  className={`min-h-11 rounded-2xl border p-3 text-left transition ${
+                    cfg.mode === m ? 'border-accent bg-accent/10' : 'border-[var(--glass-line)] bg-[var(--glass-flat)] hover:bg-accent/5'
                   }`}
                 >
-                  <div className="text-sm font-bold">{MODE_INFO[m].label}{m === 'fair' && <span className="ml-2 rounded-full bg-accent px-2 py-0.5 text-xs font-bold text-accent-ink">Recommended</span>}</div>
+                  <div className="text-[15px] font-semibold">{MODE_INFO[m].label}{m === 'fair' && <span className="ml-2 rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-accent-ink">Recommended</span>}</div>
                   <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{MODE_INFO[m].blurb}</div>
                 </button>
               ))}
@@ -149,11 +150,11 @@ export default function Setup({ onCancel }: { onCancel: () => void }) {
             <div className="label">Play to</div>
             <Segmented<number> value={cfg.target} onChange={(n) => set({ target: n })} options={[11, 15, 21].map((n) => ({ value: n, label: String(n) }))} />
           </div>
-          <button type="button" className="inline-flex min-h-11 items-center text-sm font-semibold text-green-700 dark:text-green-400" onClick={() => setAdvanced((v) => !v)} aria-expanded={advanced}>
+          <button type="button" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand" onClick={() => setAdvanced((v) => !v)} aria-expanded={advanced}>
             {advanced ? 'Hide' : 'Show'} more rules
           </button>
           {advanced && (
-            <div className="space-y-3 border-t border-slate-200 pt-3 dark:border-slate-800">
+            <div className="space-y-3 border-t border-[var(--glass-line)] pt-3">
               <Toggle checked={cfg.winBy2} onChange={(b) => set({ winBy2: b })} label="Win by 2" hint="Turn off for rally-style first-to-target" />
               {cfg.mode !== 'winners' && cfg.courts >= 2 && (
                 <Toggle checked={!!cfg.challengerCourt} onChange={(b) => set({ challengerCourt: b })} label="Challenger court" hint="Court 1 keeps the winners on and announces win streaks. Other courts rotate as normal" />
@@ -193,7 +194,7 @@ export default function Setup({ onCancel }: { onCancel: () => void }) {
               <button className="btn-soft w-full" onClick={addPair} disabled={!pairDraft[0].trim() || !pairDraft[1].trim()}><Plus size={18} /> Add team</button>
               <ul className="space-y-1.5 pt-1">
                 {pairs.map(([x, y], i) => (
-                  <li key={i} className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2 text-sm font-medium dark:bg-slate-800">
+                  <li key={i} className="card-flat flex items-center justify-between !rounded-2xl px-3 py-2 text-[15px] font-medium">
                     <span>{x.name} &amp; {y.name}</span>
                     <button className="-my-1 -mr-2 grid h-11 w-11 place-items-center text-slate-500 hover:text-red-600" onClick={() => setPairs((p) => p.filter((_, j) => j !== i))} aria-label={`Remove team ${x.name} and ${y.name}`}><X size={18} /></button>
                   </li>
@@ -239,7 +240,7 @@ export default function Setup({ onCancel }: { onCancel: () => void }) {
               )}
               <ul className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-1.5 sm:grid-cols-[repeat(2,minmax(0,1fr))]">
                 {players.map((p, i) => (
-                  <li key={p.name} className="flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-1.5 text-sm font-medium dark:bg-slate-800">
+                  <li key={p.name} className="card-flat flex items-center gap-2 !rounded-2xl px-3 py-1.5 text-[15px] font-medium">
                     <span className="min-w-0 flex-1 truncate">{p.name}</span>
                     {skill && (
                       <select
@@ -260,9 +261,9 @@ export default function Setup({ onCancel }: { onCancel: () => void }) {
         </section>
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-10 border-t border-slate-200 bg-white/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur dark:border-slate-800 dark:bg-slate-950/95">
-        <div className="mx-auto max-w-2xl">
-          <button className="btn-primary w-full !min-h-12 text-base" disabled={!!problem} onClick={start}>
+      <div className="fixed inset-x-0 bottom-0 z-10 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <div className="glass-strong mx-auto max-w-2xl !rounded-full p-1.5">
+          <button className="btn-primary w-full !min-h-12 !rounded-full text-base" disabled={!!problem} onClick={start}>
             <Play size={20} /> Start session
           </button>
         </div>

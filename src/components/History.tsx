@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Ban, ChevronRight, Trash2, Trophy } from 'lucide-react'
+import { Ban, Check, ChevronRight, Trash2, Trophy } from 'lucide-react'
 import type { Match, Session } from '../engine/types'
 import { deleteMatch, editMatch, type Result } from '../engine/session'
 import { nameOf } from '../engine/stats'
@@ -7,6 +7,7 @@ import { validateScore } from '../engine/validate'
 import { updateActive } from '../store'
 import { fmtTime, join } from '../lib/util'
 import { Empty, Sheet } from './ui'
+import { ScreenTitle } from './TeamPanel'
 
 export default function History({ s, readOnly }: { s: Session; readOnly?: boolean }) {
   const [openId, setOpenId] = useState<string | null>(null)
@@ -21,31 +22,31 @@ export default function History({ s, readOnly }: { s: Session; readOnly?: boolea
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 pt-4 pb-6">
-      <h1 className="mb-1 text-xl font-extrabold">Match history</h1>
-      {!readOnly && list.length > 0 && <p className="mb-3 text-sm text-slate-500 dark:text-slate-400">Tap a game to fix the winner or score, or to delete it.</p>}
-      {note && <div role="status" className="mb-3 rounded-xl bg-green-100 px-3 py-2 text-sm font-medium text-green-800 dark:bg-green-950 dark:text-green-300">{note}</div>}
+      <ScreenTitle title="Match history" className="mb-4" />
+      {!readOnly && list.length > 0 && <p className="mb-3 text-[13px] text-slate-500 dark:text-slate-400">Tap a game to fix the winner or score, or to delete it.</p>}
+      {note && <div role="status" className="mb-3 rounded-2xl border border-emerald-500/40 bg-emerald-500/15 px-3 py-2 text-sm font-medium text-emerald-800 dark:text-emerald-300">{note}</div>}
       {list.length === 0 ? (
         <Empty scene="games" title="No games yet" hint="Tap the winning team on a court when a game ends and it will show up here." />
       ) : (
-        <ul className="space-y-2">
+        <ul className="space-y-2.5">
           {list.map((m) => {
             const body = (
               <>
-                <div className="w-9 shrink-0 text-center text-xs font-bold text-slate-400">#{m.seq}</div>
+                <div className="w-9 shrink-0 text-center text-xs font-semibold tabular-nums text-slate-500 dark:text-slate-400">#{m.seq}</div>
                 <div className="min-w-0 flex-1 space-y-0.5 text-sm">
                   <Line s={s} ids={m.a} score={m.scoreA} won={m.winner === 'a'} />
                   <Line s={s} ids={m.b} score={m.scoreB} won={m.winner === 'b'} />
-                  <div className="text-xs text-slate-400">{m.court} · {fmtTime(m.at)}{m.winner === null ? ' · no contest' : ''}</div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400">{m.court} · {fmtTime(m.at)}{m.winner === null ? ' · no contest' : ''}</div>
                 </div>
-                {!readOnly && <ChevronRight size={18} className="shrink-0 text-slate-400" />}
+                {!readOnly && <ChevronRight size={18} className="shrink-0 text-slate-500 dark:text-slate-400" />}
               </>
             )
             return (
               <li key={m.id}>
                 {readOnly ? (
-                  <div className="card flex items-center gap-3 p-3">{body}</div>
+                  <div className="card-flat flex items-center gap-3 p-3">{body}</div>
                 ) : (
-                  <button className="card flex w-full items-center gap-3 p-3 text-left transition hover:bg-slate-50 dark:hover:bg-slate-800" onClick={() => setOpenId(m.id)} aria-label={`Edit game ${m.seq}`}>
+                  <button className="card-flat flex min-h-11 w-full items-center gap-3 p-3 text-left transition hover:border-accent/50 active:scale-[0.99]" onClick={() => setOpenId(m.id)} aria-label={`Edit game ${m.seq}`}>
                     {body}
                   </button>
                 )}
@@ -61,8 +62,8 @@ export default function History({ s, readOnly }: { s: Session; readOnly?: boolea
 
 function Line({ s, ids, score, won }: { s: Session; ids: string[]; score: number | null; won: boolean }) {
   return (
-    <div className={`flex items-center justify-between gap-2 ${won ? 'font-bold' : 'text-slate-500 dark:text-slate-400'}`}>
-      <span className="truncate">{won && '🏆 '}{join(ids.map((id) => nameOf(s, id)))}</span>
+    <div className={`flex items-center justify-between gap-2 ${won ? 'font-semibold' : 'font-medium text-slate-500 dark:text-slate-400'}`}>
+      <span className="flex min-w-0 items-center gap-1.5"><span className="truncate">{join(ids.map((id) => nameOf(s, id)))}</span>{won && <Check size={15} strokeWidth={3} role="img" aria-label="winner" className="shrink-0 text-brand" />}</span>
       {score !== null && <span className="tabular-nums">{score}</span>}
     </div>
   )
@@ -102,7 +103,7 @@ function EditSheet({ s, m, onClose, onDone }: { s: Session; m: Match; onClose: (
                   key={side}
                   aria-pressed={on}
                   onClick={() => (on ? undefined : save({ winner: side, scoreA: null, scoreB: null }, `${side === 'a' ? nameA : nameB} marked as the winner.`))}
-                  className={`min-h-16 rounded-2xl border-2 p-2 text-center text-sm font-bold transition ${on ? 'border-green-600 bg-green-50 text-green-900 dark:bg-green-950/40 dark:text-green-200' : 'border-slate-200 hover:border-green-600 dark:border-slate-700'}`}
+                  className={`min-h-16 rounded-2xl border-2 p-2 text-center text-sm font-semibold transition ${on ? 'border-accent bg-accent/15 text-green-900 dark:text-accent' : 'border-[var(--glass-line)] bg-[var(--glass-flat)] hover:border-accent/60'}`}
                 >
                   {on && <Trophy size={14} className="mx-auto mb-0.5" />}
                   {side === 'a' ? nameA : nameB}
@@ -123,7 +124,7 @@ function EditSheet({ s, m, onClose, onDone }: { s: Session; m: Match; onClose: (
           <button className="btn-primary mt-2 w-full" disabled={!have || !!error} onClick={() => save({ winner: Number(a) > Number(b) ? 'a' : 'b', scoreA: Number(a), scoreB: Number(b) }, 'Score saved.')}>Save score</button>
         </div>
 
-        <div className="space-y-2 border-t border-slate-200 pt-3 dark:border-slate-800">
+        <div className="space-y-2 border-t border-[var(--glass-line)] pt-3">
           {m.winner !== null && (
             <button className="btn-soft w-full" onClick={() => save({ winner: null, scoreA: null, scoreB: null }, 'Marked as no contest.')}>
               <Ban size={16} /> Mark as no contest (played, but no result)
@@ -134,8 +135,8 @@ function EditSheet({ s, m, onClose, onDone }: { s: Session; m: Match; onClose: (
               <Trash2 size={16} /> Delete this game
             </button>
           ) : (
-            <div className="rounded-xl border-2 border-red-300 bg-red-50 p-3 dark:border-red-900 dark:bg-red-950/40">
-              <p className="text-sm font-semibold text-red-900 dark:text-red-200">Delete game #{m.seq}?</p>
+            <div className="rounded-2xl border-2 border-red-400/60 bg-red-500/10 p-3">
+              <p className="text-sm font-semibold text-red-800 dark:text-red-200">Delete game #{m.seq}?</p>
               <p className="mt-1 text-xs text-red-800 dark:text-red-300">
                 Use this when the game never happened or was recorded by mistake. It is removed from standings, history and the saved images, and the {m.a.length + m.b.length} players are put back in the queue where they were.
               </p>

@@ -22,6 +22,7 @@ import { useConfirm } from './components/Confirm'
 import MoreMenu from './components/MoreMenu'
 import Tour, { tourSeen } from './components/Tour'
 import { CourtLines, Logo } from './components/art'
+import { ScreenTitle } from './components/TeamPanel'
 import UndoButton, { SaveStatus } from './components/UndoButton'
 
 type Tab = 'live' | 'standings' | 'history'
@@ -157,28 +158,30 @@ function Home({ onNew, onHelp, onData, onInstall }: { onNew: () => void; onHelp:
       </div>
 
       {damagedAtStartup > 0 && (
-        <div role="alert" className="mt-2 rounded-xl bg-amber-100 px-3 py-2 text-sm font-semibold text-amber-900 dark:bg-amber-950/50 dark:text-amber-200">
+        <div role="alert" className="mt-2 rounded-2xl bg-amber-100 px-3 py-2 text-sm font-semibold text-amber-900 dark:bg-amber-950/50 dark:text-amber-200">
           {damagedAtStartup} saved {damagedAtStartup === 1 ? 'session was' : 'sessions were'} damaged and set aside so Paddl could open. Nothing else was lost.
         </div>
       )}
       {resume && (
-        <section className="card mt-3 border-accent/40 p-4">
+        <section className="card mt-4 border-accent/40 p-4">
           <h2 className="label">Pick up where you left off</h2>
           <button className="flex w-full items-center gap-3 text-left" onClick={() => openSession(resume.id)}>
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-lg font-black">{resume.name}</span>
-              <span className="block text-sm text-slate-500 dark:text-slate-400">{plural(resume.players.length, 'player')} · {plural(resume.matches.length, 'game')} played · {MODE_INFO[resume.config.mode].label}</span>
+              <span className="block truncate text-[15px] font-semibold">{resume.name}</span>
+              <span className="block text-xs text-slate-500 dark:text-slate-400">{plural(resume.players.length, 'player')} · {plural(resume.matches.length, 'game')} played · {MODE_INFO[resume.config.mode].label}</span>
             </span>
             <span className="btn-primary !min-h-12 shrink-0 px-5">Resume</span>
           </button>
         </section>
       )}
-      <section className="card relative mt-3 overflow-hidden px-5 pt-8 pb-7 text-center">
-        <CourtLines className="pointer-events-none absolute inset-x-6 bottom-0 h-24 w-[calc(100%-3rem)] text-slate-400/20 [mask-image:linear-gradient(to_top,#000,transparent)] dark:text-accent/15" />
+      <section className="relative mt-4 overflow-hidden">
+        <CourtLines className="pointer-events-none absolute inset-x-0 bottom-0 h-24 w-full text-slate-400/20 [mask-image:linear-gradient(to_top,#000,transparent)] dark:text-accent/15" />
         <div className="relative">
-          <div className="mx-auto w-fit"><Logo size={84} /></div>
-          <h1 className="mt-3 text-5xl font-black tracking-tight drop-shadow-[0_2px_12px_var(--bg)]">PADDL</h1>
-          <p className="mx-auto mt-2 max-w-xs text-sm text-slate-600 dark:text-slate-300">Fair pickleball queues for open play.<br />No sign-up. Works offline.</p>
+          <div className="flex items-center gap-2">
+            <Logo size={44} />
+            <span aria-hidden className="text-xl font-semibold tracking-tight text-brand italic">Paddl</span><span className="sr-only">PADDL</span>
+          </div>
+          <ScreenTitle className="mt-4" title="Open play" sub="Fair pickleball queues for open play. No sign-up. Works offline." />
           <button className={`${resume ? 'btn-soft' : 'btn-primary'} mt-6 w-full !min-h-14 text-base`} onClick={onNew}><Plus size={22} /> New session</button>
         </div>
       </section>
@@ -197,12 +200,12 @@ function Home({ onNew, onHelp, onData, onInstall }: { onNew: () => void; onHelp:
       )}
       {showInstall && (
         <button className="card mt-6 flex w-full items-center gap-3 border-accent/30 p-4 text-left transition hover:border-accent/60" onClick={onInstall}>
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-accent/15 text-brand"><Smartphone size={22} /></span>
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-accent/15 text-brand"><Smartphone size={22} /></span>
           <span className="min-w-0 flex-1">
-            <span className="block font-black">Add Paddl to your home screen</span>
-            <span className="block text-sm text-slate-500 dark:text-slate-400">One tap to open, full screen, works offline.</span>
+            <span className="block text-[15px] font-semibold">Add Paddl to your home screen</span>
+            <span className="block text-xs text-slate-500 dark:text-slate-400">One tap to open, full screen, works offline.</span>
           </span>
-          <span className="rounded-full bg-accent px-3 py-1 text-xs font-black text-accent-ink">Show me how</span>
+          <span className="rounded-full bg-accent px-3 py-1.5 text-xs font-semibold text-accent-ink">Show me how</span>
         </button>
       )}
       {sessions.length === 0 && (
@@ -214,10 +217,10 @@ function Home({ onNew, onHelp, onData, onInstall }: { onNew: () => void; onHelp:
               ['🏆', 'Tap the winner', 'When a game ends, tap the gold button for the winning team. The next match starts itself.'],
               ['📸', 'Share the recap', 'End the session for standings, history and images for the group chat.'],
             ].map(([e, title, text], i) => (
-              <li key={title} className="card p-4">
-                <div className="flex items-center gap-2"><span className="text-2xl">{e}</span><span className="text-xs font-bold text-slate-400">STEP {i + 1}</span></div>
-                <div className="mt-1 font-bold">{title}</div>
-                <div className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{text}</div>
+              <li key={title} className="card-flat !rounded-[22px] p-4">
+                <div className="flex items-center gap-2"><span className="text-2xl">{e}</span><span className="label !mb-0 text-brand">Step {i + 1}</span></div>
+                <div className="mt-1 text-[15px] font-semibold">{title}</div>
+                <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{text}</div>
               </li>
             ))}
           </ol>
@@ -229,12 +232,12 @@ function Home({ onNew, onHelp, onData, onInstall }: { onNew: () => void; onHelp:
 
 function Row({ s, live }: { s: Session; live?: boolean }) {
   return (
-    <button className="card flex w-full items-center gap-3 p-4 text-left transition hover:bg-slate-50 dark:hover:bg-slate-800" onClick={() => openSession(s.id)}>
+    <button className="card-flat flex w-full items-center gap-3 !rounded-[22px] p-4 text-left transition hover:border-accent/50" onClick={() => openSession(s.id)}>
       <div className="min-w-0 flex-1">
-        <div className="truncate font-bold">{s.name}</div>
+        <div className="truncate text-[15px] font-medium">{s.name}</div>
         <div className="text-xs text-slate-500">{fmtDate(s.createdAt)} · {plural(s.players.length, 'player')} · {plural(s.matches.length, 'game')} · {MODE_INFO[s.config.mode].label}</div>
       </div>
-      <span className={`rounded-full px-3 py-1 text-xs font-bold ${live ? 'bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800'}`}>{live ? 'Resume' : 'Results'}</span>
+      <span className={`rounded-full px-3 py-1.5 text-xs font-semibold ${live ? 'bg-accent text-accent-ink' : 'border border-[var(--glass-line)] text-slate-600 dark:text-slate-300'}`}>{live ? 'Resume' : 'Results'}</span>
     </button>
   )
 }

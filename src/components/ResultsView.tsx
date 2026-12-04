@@ -30,28 +30,31 @@ export function Podium({ rows }: { rows: PlayerStat[] }) {
   // people than that (everyone tied for a place stands together), so they go in order of place, the champions in the middle.
   const classic = list.length === 3 && list.every((x, k) => x.place === k + 1)
   const order = classic ? [list[1], list[0], list[2]] : list
-  const heightOf = (place: number) => (place === 1 ? 'h-24' : place === 2 ? 'h-16' : 'h-12')
+  const padOf = (place: number) => (place === 1 ? 'pt-6 pb-4' : place === 2 ? 'pt-4 pb-3' : 'pt-3 pb-3')
   const cols = Math.min(order.length, 5)
   const sharing = (place: number) => list.filter((x) => x.place === place).length > 1
   /** "Champion" / "Co-champion", "2nd" / "Tied 2nd" */
   const caption = (place: number) => (place === 1 ? (sharing(1) ? 'Co-champion' : 'Champion') : sharing(place) ? `Tied ${ordinal(place)}` : ordinal(place))
   return (
-    <section className="card relative mt-5 overflow-hidden px-3 pt-6 pb-0 text-center" aria-label="Podium">
-      <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-accent/10 to-transparent" />
-      <div className="relative grid items-end gap-2 border-b-2 border-accent/60 shadow-[0_8px_24px_-12px_rgba(247,198,21,0.7)]" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+    <section className="relative mt-5 text-center" aria-label="Podium">
+      <div className="grid items-end gap-2" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
         {order.map(({ row: p, place }) => {
           const first = place === 1
           return (
-            <div key={p.id} className="flex flex-col items-center">
+            <div
+              key={p.id}
+              className={`flex min-w-0 flex-col items-center rounded-[22px] border px-1.5 ${padOf(place)} ${
+                first ? 'border-accent/70 bg-accent/[0.12] shadow-[0_0_34px_-10px_rgba(247,198,21,0.75)]' : 'border-[var(--glass-line)] bg-[var(--glass-flat)]'
+              }`}
+              style={{ boxShadow: first ? undefined : 'inset 0 1px 0 var(--glass-hi)' }}
+            >
               <div className={first ? 'text-4xl drop-shadow-[0_0_14px_rgba(255,194,51,0.7)]' : 'text-3xl'}>{first ? '👑' : medal(place - 1)}</div>
-              <div className={`mt-1 line-clamp-2 w-full px-1 font-black leading-tight tracking-tight break-words ${first ? 'text-lg' : 'text-sm'}`}>{p.name}</div>
-              <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">{p.wins}W · {p.losses}L</div>
-              <div className={`mb-2 text-[11px] font-bold tracking-wide uppercase ${first ? 'text-brand' : 'text-slate-500 dark:text-slate-400'}`}>{caption(place)}</div>
+              <div className={`mt-1.5 line-clamp-2 w-full px-1 font-medium leading-tight tracking-tight break-words ${first ? 'text-[17px]' : 'text-[15px]'}`}>{p.name}</div>
+              <div className="mt-0.5 text-xs tabular-nums text-slate-500 dark:text-slate-400">{p.wins}W · {p.losses}L</div>
+              <div className={`mt-1 mb-2.5 text-[11px] font-medium tracking-[0.09em] uppercase ${first ? 'text-brand' : 'text-slate-500 dark:text-slate-400'}`}>{caption(place)}</div>
               <div
-                className={`flex w-full items-start justify-center rounded-t-2xl border border-b-0 pt-2 text-2xl font-black ${heightOf(place)} ${
-                  first
-                    ? 'border-accent/50 bg-gradient-to-b from-accent/30 to-accent/5 text-brand shadow-[0_0_30px_-8px_rgba(247,198,21,0.7)]'
-                    : 'border-slate-200 bg-slate-900/5 text-slate-500 dark:border-white/10 dark:bg-white/5 dark:text-slate-300'
+                className={`grid h-9 w-9 place-items-center rounded-full text-base font-semibold tabular-nums ${
+                  first ? 'bg-accent text-accent-ink shadow-[0_6px_18px_-6px_rgba(247,198,21,0.8)]' : 'border border-[var(--glass-line)] bg-[var(--glass)] text-slate-600 dark:text-slate-300'
                 }`}
               >
                 {place}
@@ -76,10 +79,10 @@ export function StatStrip({ s }: { s: Session }) {
   return (
     <div className="mt-4 grid grid-cols-4 gap-2">
       {items.map(([e, v, l]) => (
-        <div key={l} className="card px-2 py-3 text-center">
+        <div key={l} className="card-flat !rounded-[22px] px-2 py-3 text-center">
           <div className="flex h-5 items-center justify-center text-lg leading-none">{e}</div>
-          <div className="mt-1 text-lg font-black tabular-nums leading-tight">{v}</div>
-          <div className="text-xs font-bold tracking-wider text-slate-500 uppercase dark:text-slate-400">{l}</div>
+          <div className="mt-1 text-lg font-semibold tabular-nums leading-tight">{v}</div>
+          <div className="text-[11px] font-medium tracking-[0.09em] text-slate-500 uppercase dark:text-slate-400">{l}</div>
         </div>
       ))}
     </div>
@@ -92,16 +95,16 @@ export function StatStrip({ s }: { s: Session }) {
 function Section({ emoji, title, hint, children, defaultOpen = true }: { emoji: string; title: string; hint?: string; children: React.ReactNode; defaultOpen?: boolean }) {
   const [open, setOpen] = useState(defaultOpen)
   return (
-    <section className="card mt-4 overflow-hidden">
+    <section className="card-flat mt-4 !rounded-[22px] overflow-hidden">
       <button className="flex w-full items-center gap-3 px-4 py-3 text-left" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
         <span className="text-xl">{emoji}</span>
         <span className="min-w-0 flex-1">
-          <span className="block font-black tracking-tight">{title}</span>
+          <span className="block text-[15px] font-semibold tracking-tight">{title}</span>
           {hint && <span className="block text-xs text-slate-500 dark:text-slate-400">{hint}</span>}
         </span>
-        <ChevronDown size={18} className={`text-slate-400 transition ${open ? 'rotate-180' : ''}`} />
+        <ChevronDown size={18} className={`text-slate-500 dark:text-slate-400 transition ${open ? 'rotate-180' : ''}`} />
       </button>
-      {open && <div className="border-t border-slate-200 dark:border-white/10">{children}</div>}
+      {open && <div className="border-t border-[var(--glass-line)]">{children}</div>}
     </section>
   )
 }
@@ -116,29 +119,29 @@ export function StandingsSection({ s }: { s: Session }) {
       <div className="overflow-x-auto">
         <table className="w-full min-w-0 text-sm">
           <thead>
-            <tr className="text-left text-xs font-bold tracking-wider text-slate-500 uppercase dark:text-slate-400">
-              <th className="px-2 py-2 sm:px-4">#</th>
+            <tr className="text-left text-[11px] font-medium tracking-[0.09em] text-slate-500 uppercase dark:text-slate-400">
+              <th className="px-1.5 py-2 sm:px-4">#</th>
               <th className="w-full px-2 py-2">Player</th>
               <th className="px-2 py-2 text-right whitespace-nowrap">W</th>
               <th className="px-2 py-2 text-right whitespace-nowrap">L</th>
               <th className="px-2 py-2 text-right whitespace-nowrap">Win %</th>
-              <th className="px-2 py-2 text-right whitespace-nowrap sm:px-4">{scored ? '+/−' : 'Awards'}</th>
+              <th className="px-1.5 py-2 text-right whitespace-nowrap sm:px-4">{scored ? '+/−' : 'Awards'}</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((r, i) => (
-              <tr key={r.id} className={`border-t border-slate-100 dark:border-white/5 ${labels[i].startsWith('🥇') ? 'bg-accent/10' : ''}`}>
-                <td className="px-2 py-2.5 font-black whitespace-nowrap sm:px-4">{labels[i]}</td>
-                <td className="max-w-[6rem] truncate px-1.5 py-2.5 font-bold sm:max-w-[9rem] sm:px-2">{r.name}</td>
+              <tr key={r.id} className={`border-t border-[var(--glass-line)] ${labels[i].startsWith('🥇') ? 'bg-accent/10' : ''}`}>
+                <td className="px-1.5 py-2.5 font-semibold tabular-nums whitespace-nowrap sm:px-4">{labels[i]}</td>
+                <td className="max-w-[6rem] truncate px-1.5 py-2.5 text-[15px] font-medium sm:max-w-[9rem] sm:px-2">{r.name}</td>
                 <td className="px-1.5 py-2.5 sm:px-2 text-right tabular-nums">{r.wins}</td>
                 <td className="px-1.5 py-2.5 sm:px-2 text-right tabular-nums">{r.losses}</td>
                 <td className="px-1.5 py-2.5 sm:px-2 text-right tabular-nums">{r.wins + r.losses ? `${Math.round(r.winPct * 100)}%` : '–'}</td>
                 {scored ? (
-                  <td className={`px-2 sm:px-4 py-2.5 text-right tabular-nums font-semibold ${r.diff > 0 ? 'text-brand' : r.diff < 0 ? 'text-red-600' : 'text-slate-400'}`}>
+                  <td className={`px-1.5 sm:px-4 py-2.5 text-right tabular-nums font-semibold ${r.diff > 0 ? 'text-brand' : r.diff < 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-500 dark:text-slate-400'}`}>
                     {r.pf + r.pa ? (r.diff > 0 ? `+${r.diff}` : r.diff) : '–'}
                   </td>
                 ) : (
-                  <td className="max-w-[5.5rem] px-2 py-2.5 text-right leading-tight sm:max-w-none sm:px-4 sm:whitespace-nowrap">{(badges.get(r.name) ?? []).map((a) => <span key={a.id} title={a.title} aria-label={a.title} className="ml-0.5">{a.emoji}</span>)}</td>
+                  <td className="max-w-[5.5rem] px-1.5 py-2.5 text-right leading-tight sm:max-w-none sm:px-4 sm:whitespace-nowrap">{(badges.get(r.name) ?? []).map((a) => <span key={a.id} title={a.title} aria-label={a.title} className="ml-0.5">{a.emoji}</span>)}</td>
                 )}
               </tr>
             ))}
@@ -179,18 +182,18 @@ export function ParticipationSection({ s }: { s: Session }) {
   const max = Math.max(1, ...rows.map((r) => r.played))
   return (
     <Section emoji="⏱" title="Games played" hint="How many games each player got, and their minutes on court">
-      {note && <p className={`mx-4 mt-3 rounded-xl px-3 py-2 text-sm font-semibold ${note.even ? 'bg-green-50 text-green-800 dark:bg-green-950/40 dark:text-green-300' : 'bg-amber-50 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200'}`}>{note.even ? '✅ ' : 'ℹ️ '}{note.text}</p>}
+      {note && <p className={`mx-4 mt-3 rounded-2xl border px-3 py-2 text-sm font-medium ${note.even ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-800 dark:text-emerald-300' : 'border-amber-500/40 bg-amber-500/15 text-amber-900 dark:text-amber-200'}`}>{note.even ? '✅ ' : 'ℹ️ '}{note.text}</p>}
       <ul className="space-y-3 px-4 py-4">
         {rows.map((r) => (
           <li key={r.id}>
             <div className="mb-1 flex items-baseline justify-between gap-2 text-sm">
-              <span className="min-w-0 truncate font-bold">{r.name}</span>
+              <span className="min-w-0 truncate text-[15px] font-medium">{r.name}</span>
               <span className="shrink-0 text-xs text-slate-500 dark:text-slate-400">
                 <b className="text-sm text-slate-900 dark:text-white">{r.played}</b> {r.played === 1 ? 'game' : 'games'} · <b className="text-sm text-slate-900 dark:text-white">{minutes(r.playMs)}</b>
               </span>
             </div>
-            <div className="h-2.5 overflow-hidden rounded-full bg-slate-200 dark:bg-white/10">
-              <div className="h-full rounded-full bg-gradient-to-r from-green-700 to-accent shadow-[0_0_12px_rgba(247,198,21,0.6)] dark:from-accent/70" style={{ width: `${(r.played / max) * 100}%` }} />
+            <div className="h-2.5 overflow-hidden rounded-full bg-slate-900/10 dark:bg-white/10">
+              <div className="h-full rounded-full bg-accent shadow-[0_0_12px_rgba(247,198,21,0.5)]" style={{ width: `${(r.played / max) * 100}%` }} />
             </div>
           </li>
         ))}
@@ -204,17 +207,17 @@ export function HistorySection({ s }: { s: Session }) {
   return (
     <Section emoji="🕘" title="Match history" hint={`${list.length} ${list.length === 1 ? 'game' : 'games'} in order`} defaultOpen={list.length <= 12}>
       {list.length === 0 ? (
-        <p className="px-4 py-4 text-sm text-slate-500">No games were recorded.</p>
+        <p className="px-4 py-4 text-sm text-slate-500 dark:text-slate-400">No games were recorded.</p>
       ) : (
         <ol>
           {list.map((m) => (
-            <li key={m.id} className="flex items-center gap-2 border-t border-slate-100 px-4 py-2.5 first:border-t-0 dark:border-white/5">
-              <span className="w-7 shrink-0 text-xs font-black text-slate-400">#{m.seq}</span>
-              <span className={`min-w-0 flex-1 truncate text-right text-sm ${m.winner === 'a' ? 'font-black' : 'text-slate-500 dark:text-slate-400'}`}>{join(m.a.map((id) => nameOf(s, id)))}</span>
-              <span className="min-w-[3.6rem] shrink-0 rounded-xl bg-slate-900/5 px-2 py-1 text-center text-xs font-black tabular-nums dark:bg-white/10">
+            <li key={m.id} className="flex items-center gap-2 border-t border-[var(--glass-line)] px-4 py-2.5 first:border-t-0">
+              <span className="w-7 shrink-0 text-xs font-semibold tabular-nums text-slate-500 dark:text-slate-400">#{m.seq}</span>
+              <span className={`min-w-0 flex-1 truncate text-right text-sm ${m.winner === 'a' ? 'font-semibold' : 'text-slate-500 dark:text-slate-400'}`}>{join(m.a.map((id) => nameOf(s, id)))}</span>
+              <span className="min-w-[3.6rem] shrink-0 rounded-xl bg-slate-900/5 px-2 py-1 text-center text-xs font-semibold tabular-nums dark:bg-white/10">
                 {m.scoreA !== null ? `${m.scoreA} – ${m.scoreB}` : m.winner ? (m.winner === 'a' ? '✓ –' : '– ✓') : 'N/C'}
               </span>
-              <span className={`min-w-0 flex-1 truncate text-left text-sm ${m.winner === 'b' ? 'font-black' : 'text-slate-500 dark:text-slate-400'}`}>{join(m.b.map((id) => nameOf(s, id)))}</span>
+              <span className={`min-w-0 flex-1 truncate text-left text-sm ${m.winner === 'b' ? 'font-semibold' : 'text-slate-500 dark:text-slate-400'}`}>{join(m.b.map((id) => nameOf(s, id)))}</span>
             </li>
           ))}
         </ol>
@@ -234,11 +237,11 @@ export function Highlights({ s }: { s: Session }) {
   return (
     <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-3">
       {items.map((it) => (
-        <div key={it.label} className="card flex items-center gap-3 px-3 py-2.5">
-          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent/15 text-brand">{it.icon}</span>
+        <div key={it.label} className="card-flat flex items-center gap-3 !rounded-[22px] px-3 py-2.5">
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent/20 text-brand">{it.icon}</span>
           <span className="min-w-0">
-            <span className="block text-xs font-bold tracking-wider text-slate-500 uppercase dark:text-slate-400">{it.label}</span>
-            <span className="block truncate text-sm font-black">{it.value}</span>
+            <span className="block text-[11px] font-medium tracking-[0.09em] text-slate-500 uppercase dark:text-slate-400">{it.label}</span>
+            <span className="block truncate text-[15px] font-medium">{it.value}</span>
             <span className="block truncate text-xs text-slate-500 dark:text-slate-400">{it.sub}</span>
           </span>
         </div>

@@ -9,19 +9,19 @@ type Which = 'iphone' | 'ipad' | 'android' | 'tablet'
 /** One numbered step with a small picture of the control to look for. */
 function Step({ n, icon, title, text }: { n: number; icon: React.ReactNode; title: string; text: React.ReactNode }) {
   return (
-    <li className="flex gap-3 rounded-2xl border border-slate-200 bg-white/50 p-3 dark:border-white/10 dark:bg-white/[0.03]">
-      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent text-sm font-black text-accent-ink">{n}</span>
+    <li className="card-flat flex gap-3 p-3">
+      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent text-sm font-semibold text-accent-ink">{n}</span>
       <div className="min-w-0 flex-1">
-        <div className="font-bold">{title}</div>
+        <div className="text-[15px] font-semibold">{title}</div>
         <div className="mt-0.5 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{text}</div>
       </div>
-      <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-slate-900/5 text-slate-700 dark:bg-white/10 dark:text-slate-200" aria-hidden>{icon}</div>
+      <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-[var(--glass-line)] bg-slate-900/5 text-slate-700 dark:bg-white/10 dark:text-slate-200" aria-hidden>{icon}</div>
     </li>
   )
 }
 
 const Btn = ({ children }: { children: React.ReactNode }) => (
-  <span className="rounded-md bg-slate-900/10 px-1.5 py-0.5 text-[13px] font-bold text-slate-900 dark:bg-white/15 dark:text-white">{children}</span>
+  <span className="rounded-md border border-[var(--glass-line)] bg-slate-900/10 px-1.5 py-0.5 text-[13px] font-semibold text-slate-900 dark:bg-white/15 dark:text-white">{children}</span>
 )
 
 /** The device the person is most likely holding, used to open the right tab first. */
@@ -64,8 +64,8 @@ function SafariNotice({ env }: { env: Env }) {
   if (!env.needsSafari) return null
   const url = typeof location !== 'undefined' ? location.href.split('#')[0] : ''
   return (
-    <div role="alert" className="mb-3 rounded-2xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-500/40 dark:bg-amber-950/40 dark:text-amber-100">
-      <div className="font-black">Open this page in Safari first</div>
+    <div role="alert" className="mb-3 rounded-2xl border border-amber-500/40 bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-950/50 dark:text-amber-100">
+      <div className="font-semibold">Open this page in Safari first</div>
       <p className="mt-1 leading-relaxed">
         iPhones and iPads only let <b>Safari</b> add websites to the home screen. You are in {env.browser === 'chrome' ? 'Chrome' : env.browser === 'firefox' ? 'Firefox' : env.browser === 'edge' ? 'Edge' : 'another app'}. Copy the link, open Safari, and paste it in.
       </p>
@@ -107,7 +107,7 @@ export default function InstallGuide({ onClose }: { onClose: () => void }) {
     <Sheet title="Add Paddl to your home screen" onClose={onClose}>
       <div className="space-y-3">
         {env.installed ? (
-          <div role="status" className="rounded-2xl bg-accent/15 p-3 text-sm font-semibold text-brand">
+          <div role="status" className="rounded-2xl border border-emerald-500/30 bg-emerald-100 p-3 text-sm font-medium text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
             ✅ You are already using Paddl from your home screen. Nothing to do.
           </div>
         ) : (
@@ -117,15 +117,15 @@ export default function InstallGuide({ onClose }: { onClose: () => void }) {
         )}
 
         {env.platform === 'desktop' && !env.installed && (
-          <div className="flex items-start gap-2 rounded-2xl bg-slate-900/5 p-3 text-sm text-slate-600 dark:bg-white/5 dark:text-slate-300">
+          <div className="card-flat flex items-start gap-2 p-3 text-sm text-slate-600 dark:text-slate-300">
             <MonitorSmartphone size={18} className="mt-0.5 shrink-0" />
             <span>You are on a computer. On a phone or tablet, open this same web address and follow the steps for your device below.</span>
           </div>
         )}
 
         {!env.installed && oneTap && (
-          <div className="rounded-2xl border border-accent/40 bg-accent/10 p-3">
-            <div className="font-bold">One tap install</div>
+          <div className="rounded-2xl border border-accent/50 bg-accent/10 p-3">
+            <div className="text-[15px] font-semibold">One tap install</div>
             <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-300">Your browser can install Paddl right now.</p>
             <button
               className="btn-primary mt-2 w-full !min-h-12"
@@ -135,16 +135,16 @@ export default function InstallGuide({ onClose }: { onClose: () => void }) {
             </button>
           </div>
         )}
-        {result && <div className="rounded-2xl bg-accent/15 p-3 text-sm font-semibold text-brand" role="status">{result}</div>}
+        {result && <div className="rounded-2xl border border-emerald-500/30 bg-emerald-100 p-3 text-sm font-medium text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300" role="status">{result}</div>}
 
-        <div role="tablist" aria-label="Choose your device" className="grid grid-cols-2 gap-1.5 rounded-2xl border border-slate-200 bg-slate-100/60 p-1 sm:grid-cols-4 dark:border-white/10 dark:bg-white/5">
+        <div role="tablist" aria-label="Choose your device" className="card-flat grid grid-cols-2 gap-1.5 p-1 sm:grid-cols-4">
           {tabs.map((t) => (
             <button
               key={t.id}
               role="tab"
               aria-selected={which === t.id}
               onClick={() => setWhich(t.id)}
-              className={`flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-bold transition ${which === t.id ? 'bg-accent text-accent-ink shadow-sm' : 'text-slate-600 hover:bg-white/60 dark:text-slate-300 dark:hover:bg-white/10'}`}
+              className={`flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-semibold transition ${which === t.id ? 'bg-accent text-accent-ink shadow-sm' : 'text-slate-600 hover:bg-slate-900/5 dark:text-slate-300 dark:hover:bg-white/10'}`}
             >
               {t.icon} {t.label}
             </button>

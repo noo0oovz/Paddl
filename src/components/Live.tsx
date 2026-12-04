@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { ArrowDownToLine, Megaphone, Settings2, Trash2, ArrowUpToLine, Ban, Clock, Crown, LogIn, LogOut, Moon, Monitor, Plus, Repeat2, Shuffle, Trophy, Undo2, UserPlus, Users, Volume2, VolumeX } from 'lucide-react'
 import { COURT_TAGS, type Court, type CourtTag, type Session } from '../engine/types'
 import { previewQueue, waitingUnits, unitsNeeded } from '../engine/queue'
@@ -423,32 +423,36 @@ function ScoreSheet({ s, court, onClose }: { s: Session; court: Court; onClose: 
     <>
     <Sheet title={`${court.name}: score or result`} onClose={onClose}>
       <div className="space-y-3">
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1.5">
           {(['a', 'b'] as const).map((side) => (
-            <button key={side} onClick={() => done({ winner: side, scoreA: null, scoreB: null })} className="min-h-20 rounded-2xl border-2 border-slate-200 p-3 text-center text-base font-bold transition hover:border-green-600 hover:bg-green-50 dark:border-slate-700 dark:hover:bg-green-950/40">
-              {side === 'a' ? nameA : nameB}
-              <span className="mt-1 block text-xs font-medium text-slate-500">won</span>
-            </button>
+            <Fragment key={side}>
+              {side === 'b' && <VsMark />}
+              <button
+                onClick={() => done({ winner: side, scoreA: null, scoreB: null })}
+                className={['card-flat flex min-h-20 flex-col items-center justify-center p-3 text-center text-[15px] font-medium transition active:scale-[0.97]', side === 'a' ? '!border-accent/40 !bg-accent/[0.07] hover:!border-accent' : '!border-team2/40 !bg-team2/[0.07] hover:!border-team2'].join(' ')}
+              >
+                {side === 'a' ? nameA : nameB}
+                <span className="mt-1 block text-xs font-medium text-slate-500 dark:text-slate-400">won</span>
+              </button>
+            </Fragment>
           ))}
         </div>
 
-        <div className="relative py-1 text-center text-xs font-semibold text-slate-400">
-          <span className="bg-white px-2 dark:bg-slate-900">tap a winner above, or enter the score for point difference</span>
-        </div>
+        <p className="py-1 text-center text-xs text-slate-500 dark:text-slate-400">tap a winner above, or enter the score for point difference</p>
         <div className="grid grid-cols-2 gap-3">
           <label className="block">
             <span className="label truncate">{nameA}</span>
-            <input inputMode="numeric" pattern="[0-9]*" className="input text-center text-2xl font-bold" value={a} onChange={(e) => setA(e.target.value.replace(/\D/g, '').slice(0, 2))} />
+            <input inputMode="numeric" pattern="[0-9]*" className="input text-center text-2xl font-semibold" value={a} onChange={(e) => setA(e.target.value.replace(/\D/g, '').slice(0, 2))} />
           </label>
           <label className="block">
             <span className="label truncate">{nameB}</span>
-            <input inputMode="numeric" pattern="[0-9]*" className="input text-center text-2xl font-bold" value={b} onChange={(e) => setB(e.target.value.replace(/\D/g, '').slice(0, 2))} onKeyDown={(e) => { if (isEnter(e)) { e.preventDefault(); submitScore() } }} />
+            <input inputMode="numeric" pattern="[0-9]*" className="input text-center text-2xl font-semibold" value={b} onChange={(e) => setB(e.target.value.replace(/\D/g, '').slice(0, 2))} onKeyDown={(e) => { if (isEnter(e)) { e.preventDefault(); submitScore() } }} />
           </label>
         </div>
-        {error && <p className="text-sm font-medium text-red-600">{error}</p>}
+        {error && <p role="alert" className="text-sm font-medium text-red-600">{error}</p>}
         <button className="btn-primary w-full !min-h-12" disabled={!haveScores || !!error} onClick={submitScore}>Save score</button>
 
-        <div className="flex gap-2 border-t border-slate-200 pt-3 dark:border-slate-800">
+        <div className="flex gap-2 border-t border-[var(--glass-line)] pt-3">
           <button className="btn-soft flex-1" onClick={() => done({ winner: null, scoreA: null, scoreB: null })}><Ban size={16} /> No contest</button>
           <button
             className="btn-ghost flex-1 text-red-600"
@@ -486,18 +490,18 @@ function SubSheet({ s, courtId, outId, onClose }: { s: Session; courtId: string;
         )}
         {!teams && (
           <>
-            <p className="text-sm text-slate-500">Or pull in someone specific (they replace {nameOf(s, outId)}, who goes back in line):</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400">Or pull in someone specific (they replace {nameOf(s, outId)}, who goes back in line):</p>
             {waiting.length === 0 && <p className="text-sm font-medium">Nobody is waiting.</p>}
             <div className="grid grid-cols-2 gap-2">
               {waiting.map((id) => (
                 <button key={id} className="btn-soft" onClick={() => { updateActive((x) => substitute(x, courtId, outId, id)); onClose() }}>
-                  {nameOf(s, id)} <span className="text-xs font-normal text-slate-500">· {playedOf(s.players.find((p) => p.id === id)!, counts)}</span>
+                  {nameOf(s, id)} <span className="text-xs font-normal text-slate-500 dark:text-slate-400">· {playedOf(s.players.find((p) => p.id === id)!, counts)}</span>
                 </button>
               ))}
             </div>
           </>
         )}
-        <div className="flex gap-2 border-t border-slate-200 pt-3 dark:border-slate-800">
+        <div className="flex gap-2 border-t border-[var(--glass-line)] pt-3">
           <button className="btn-soft flex-1" onClick={() => { updateActive((x) => setStatus(x, outId, 'resting')); onClose() }}><Moon size={16} /> Take a break</button>
           <button className="btn-ghost flex-1 text-red-600" onClick={() => ask({ title: s.config.format === 'teams' ? `${s.teams.find((tm) => tm.playerIds.includes(outId))?.name ?? nameOf(s, outId)} are leaving?` : `${nameOf(s, outId)} is leaving?`, body: s.config.format === 'teams' ? 'The whole team is taken off the court and out of the queue. Their results stay.' : 'They are taken off the court and out of the queue. Their results stay.', confirmLabel: 'They left', danger: true, onConfirm: () => { updateActive((x) => setStatus(x, outId, 'left')); onClose() } })}>Left</button>
         </div>
@@ -555,21 +559,21 @@ function AddPlayerSheet({ s, onClose }: { s: Session; onClose: () => void }) {
           {teams && <input className="input" placeholder="Player 2" value={name2} maxLength={30} onChange={(e) => setName2(e.target.value)} onKeyDown={(e) => isEnter(e) && add()} aria-label="Player 2 name" />}
         </div>
         {s.config.mode === 'skill' && (
-          <label className="flex items-center justify-between gap-3 text-sm font-semibold">
+          <label className="flex items-center justify-between gap-3 text-sm font-medium">
             Skill level
             <select className="select" value={level} onChange={(e) => setLevelState(Number(e.target.value))}>
               {[2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5].map((l) => <option key={l} value={l}>{l.toFixed(1)}</option>)}
             </select>
           </label>
         )}
-        {dupe && <p className="text-xs font-medium text-red-600">That name is already in this session. Add a last initial, like "Sam R".</p>}
+        {dupe && <p role="alert" className="text-xs font-medium text-red-600">That name is already in this session. Add a last initial, like "Sam R".</p>}
         <button className="btn-primary w-full !min-h-12" onClick={add} disabled={!ready || dupe}><UserPlus size={18} /> {teams ? 'Add team' : 'Add to the line'}</button>
         {joined.length > 0 && (
           <ul className="space-y-1.5" aria-label="Just added">
             {joined.map((j, i) => (
-              <li key={i} className="flex items-center justify-between gap-2 rounded-xl bg-green-50 px-3 py-2 text-sm dark:bg-green-950/40">
-                <span className="min-w-0 truncate font-bold">✓ {j.label}</span>
-                <span className="shrink-0 text-xs font-semibold text-green-800 dark:text-green-300">{status(j.label)}</span>
+              <li key={i} className="card-flat flex min-h-11 items-center justify-between gap-2 px-3 py-2 text-sm">
+                <span className="min-w-0 truncate font-medium"><span className="text-emerald-700 dark:text-emerald-300">✓</span> {j.label}</span>
+                <span className="shrink-0 text-xs font-medium text-brand">{status(j.label)}</span>
               </li>
             ))}
           </ul>
@@ -608,21 +612,21 @@ function PeopleSheet({ s, onClose }: { s: Session; onClose: () => void }) {
             {teams && <input className="input" placeholder="Player 2" value={name2} onChange={(e) => setName2(e.target.value)} onKeyDown={(e) => isEnter(e) && add()} aria-label="Player 2 name" />}
             <button className="btn-primary !px-4" onClick={add} disabled={!ready || dupe} aria-label="Add"><UserPlus size={20} /></button>
           </div>
-          {dupe && <p className="mt-1 text-xs font-medium text-red-600">That name is already in this session.</p>}
-          {s.config.lateJoinMedian && <p className="mt-1 text-xs text-slate-500">New arrivals start at the average games played, so they join the line fairly.</p>}
+          {dupe && <p role="alert" className="mt-1 text-xs font-medium text-red-600">That name is already in this session.</p>}
+          {s.config.lateJoinMedian && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">New arrivals start at the average games played, so they join the line fairly.</p>}
         </div>
-        <ul className="divide-y divide-slate-200 dark:divide-slate-800">
+        <ul className="space-y-1.5">
           {s.players.map((p) => (
-            <li key={p.id} className="flex items-center gap-2 py-2">
+            <li key={p.id} className="card-flat flex items-center gap-2 px-3 py-1.5">
               <div className="min-w-0 flex-1">
                 <button
-                  className="block min-h-11 w-full truncate text-left font-semibold leading-[2.75rem]"
+                  className="block min-h-11 w-full truncate text-left text-[15px] font-medium leading-[2.75rem]"
                   title="Tap to rename"
                   onClick={() => setRenaming(p.id)}
                 >
                   {p.name}
                 </button>
-                <div className="text-xs text-slate-500">
+                <div className="-mt-1.5 pb-1 text-xs text-slate-500 dark:text-slate-400">
                   {plural(playedOf(p, counts), 'game')}{onCourt.has(p.id) ? ' · on court' : ''}{p.status !== 'active' ? ` · ${p.status === 'resting' ? 'on a break' : 'left'}` : ''}
                 </div>
               </div>
@@ -777,14 +781,14 @@ function WaitSheet({ s, id, onClose }: { s: Session; id: string; onClose: () => 
 
         <div>
           <div className="label">Pull into a game now</div>
-          {live.length === 0 && <p className="text-sm text-slate-500">No games are running.</p>}
+          {live.length === 0 && <p className="text-sm text-slate-500 dark:text-slate-400">No games are running.</p>}
           <div className="space-y-3">
             {live.map((c) => (
-              <div key={c.id} className="rounded-xl border border-slate-200 p-2 dark:border-slate-700">
-                <div className="mb-1.5 text-xs font-semibold text-slate-500">{c.name}: replace who?</div>
+              <div key={c.id} className="card-flat p-2">
+                <div className="mb-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">{c.name}: replace who?</div>
                 <div className="grid grid-cols-2 gap-1.5">
                   {[...c.match!.a, ...c.match!.b].map((outId) => (
-                    <button key={outId} className="btn-soft !min-h-10 truncate" onClick={() => done((x) => substitute(x, c.id, outId, id))}>
+                    <button key={outId} className="btn-soft truncate" onClick={() => done((x) => substitute(x, c.id, outId, id))}>
                       <LogIn size={14} /> {nameOf(s, outId)}
                     </button>
                   ))}
@@ -792,14 +796,14 @@ function WaitSheet({ s, id, onClose }: { s: Session; id: string; onClose: () => 
               </div>
             ))}
           </div>
-          {teams && <p className="mt-1 text-xs text-slate-500">The whole team comes in and replaces the team on that side.</p>}
+          {teams && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">The whole team comes in and replaces the team on that side.</p>}
         </div>
 
-        <div className="flex gap-2 border-t border-slate-200 pt-3 dark:border-slate-800">
+        <div className="flex gap-2 border-t border-[var(--glass-line)] pt-3">
           <button className="btn-soft flex-1" onClick={() => done((x) => setStatus(x, id, 'resting'))}><Moon size={16} /> Take a break</button>
           <button className="btn-ghost flex-1 text-red-600" onClick={() => ask({ title: `${teams ? title : p.name} ${teams ? 'are' : 'is'} leaving?`, body: teams ? 'The whole team is taken out of the queue. Their results stay.' : 'They are taken out of the queue. Their results stay.', confirmLabel: 'They left', danger: true, onConfirm: () => done((x) => setStatus(x, id, 'left')) })}>Left</button>
         </div>
-        {teams && <p className="-mt-2 text-xs text-slate-500">A team plays as one, so a break or leaving applies to both players.</p>}
+        {teams && <p className="-mt-2 text-xs text-slate-500 dark:text-slate-400">A team plays as one, so a break or leaving applies to both players.</p>}
       </div>
     </Sheet>
     {dialog}
@@ -815,7 +819,7 @@ function TagSheet({ s, courtId, onClose, onNote }: { s: Session; courtId: string
   return (
     <Sheet title={`${c.name} settings`} onClose={onClose}>
       <div className="space-y-2">
-        <p className="text-sm text-slate-500">Badges show on the court card and the board so everyone knows what to expect before stepping on.</p>
+        <p className="text-sm text-slate-500 dark:text-slate-400">Badges show on the court card and the board so everyone knows what to expect before stepping on.</p>
         {(Object.keys(COURT_TAGS) as CourtTag[]).map((tag) => {
           const on = !!c.tags?.includes(tag)
           return (
@@ -824,11 +828,11 @@ function TagSheet({ s, courtId, onClose, onNote }: { s: Session; courtId: string
               role="switch"
               aria-checked={on}
               onClick={() => updateActive((x) => toggleCourtTag(x, c.id, tag))}
-              className={`flex w-full items-center gap-3 rounded-xl border-2 p-3 text-left transition ${on ? 'border-green-600 bg-green-50 dark:bg-green-950/40' : 'border-slate-200 dark:border-slate-700'}`}
+              className={`card-flat flex min-h-14 w-full items-center gap-3 p-3 text-left transition ${on ? '!border-accent !bg-accent/10' : ''}`}
             >
               <span className="text-2xl">{COURT_TAGS[tag].emoji}</span>
               <span className="min-w-0 flex-1">
-                <span className="block font-bold">{COURT_TAGS[tag].label}</span>
+                <span className="block text-[15px] font-medium">{COURT_TAGS[tag].label}</span>
                 <span className="block text-xs text-slate-500 dark:text-slate-400">{COURT_TAGS[tag].hint}</span>
               </span>
               <span aria-hidden className={`relative h-7 w-12 shrink-0 rounded-full transition ${on ? 'bg-accent shadow-[0_0_14px_rgba(247,198,21,0.55)]' : 'bg-slate-300 dark:bg-slate-700'}`}>
@@ -838,14 +842,14 @@ function TagSheet({ s, courtId, onClose, onNote }: { s: Session; courtId: string
           )
         })}
 
-        <div className="border-t border-slate-200 pt-3 dark:border-white/10">
+        <div className="border-t border-[var(--glass-line)] pt-3">
           <div className="label">Remove this court</div>
           {!plan ? (
             <p className="text-sm text-slate-500 dark:text-slate-400">You need at least one court, so the last one cannot be removed.</p>
           ) : !confirm ? (
             <button className="btn-ghost w-full justify-start text-red-600" onClick={() => setConfirm(true)}><Trash2 size={16} /> Remove {c.name}</button>
           ) : (
-            <div className="rounded-xl border-2 border-red-300 bg-red-50 p-3 dark:border-red-900 dark:bg-red-950/40">
+            <div className="rounded-2xl border border-red-500/50 bg-red-50 p-3 dark:bg-red-950/50">
               <p className="text-sm font-semibold text-red-900 dark:text-red-200">Remove {c.name}?</p>
               <p className="mt-1 text-xs text-red-800 dark:text-red-300">
                 {plan.kind === 'idle' && 'Nothing is playing on it, so nobody is affected.'}

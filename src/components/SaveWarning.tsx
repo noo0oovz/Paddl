@@ -15,10 +15,10 @@ export default function SaveWarning() {
     download(blob, backupFileName())
   }
   return (
-    <div role="alert" className="fixed inset-x-3 bottom-20 z-[85] mx-auto flex max-w-md items-center gap-3 rounded-2xl border border-red-500/50 bg-red-950/95 px-4 py-3 text-white shadow-2xl backdrop-blur-xl md:bottom-4">
+    <div role="alert" className="fixed inset-x-3 bottom-20 z-[85] mx-auto flex max-w-md items-center gap-3 rounded-2xl border border-red-500/60 border-l-4 border-l-red-500 bg-red-950/95 px-4 py-3 text-white shadow-2xl backdrop-blur-xl md:bottom-4">
       <AlertTriangle size={20} className="shrink-0 text-red-300" />
-      <span className="min-w-0 flex-1 text-sm font-semibold">This device could not save your session. Keep this page open, and save a copy now.</span>
-      <button className="btn-soft !min-h-9 shrink-0 !px-3 !text-slate-900 !bg-white" onClick={save}><Download size={16} /> Save copy</button>
+      <span className="min-w-0 flex-1 text-sm font-medium">This device could not save your session. Keep this page open, and save a copy now.</span>
+      <button className="btn-soft hit !min-h-9 shrink-0 !px-3 !text-slate-900 !bg-white" onClick={save}><Download size={16} /> Save copy</button>
     </div>
   )
 }

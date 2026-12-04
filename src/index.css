@@ -237,6 +237,13 @@ body::before {
   @apply btn bg-accent text-accent-ink hover:brightness-105;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 8px 22px -8px rgba(247, 198, 21, 0.7);
 }
+/* A gold button that cannot be used yet must look switched off (a faded gold read as a different, muddy colour), not just dimmer. */
+.btn-primary:disabled {
+  background: var(--glass);
+  color: var(--color-slate-500);
+  box-shadow: inset 0 0 0 1px var(--glass-line);
+  opacity: 1;
+}
 @utility btn-soft {
   @apply btn text-slate-800 dark:text-slate-100;
   background: var(--glass);
