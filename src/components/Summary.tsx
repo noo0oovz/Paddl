@@ -15,10 +15,10 @@ import ThemeSwitch from './ThemeSwitch'
 import { useConfirm } from './Confirm'
 import { resultsCsv } from '../lib/csv'
 
-const C = { ink: '#0b1121', mute: '#5f6d89', line: '#e2e8f4', soft: '#eef2f9', green: '#3f6b00', lime: '#b6ff3b', dark: '#05070d', cyan: '#22d3ee' }
+const C = { ink: '#0b1121', mute: '#5f6d89', line: '#e2e8f4', soft: '#eef2f9', green: '#8a6500', lime: '#f7c615', good: '#15803d', dark: '#0a0c12', cyan: '#22d3ee' }
 
 /** Dark neon header used on every saved picture, so they read as Paddl wherever they are shared. */
-const HEADER_BG = `radial-gradient(520px 220px at 0% 0%, rgba(182,255,59,0.28), transparent 60%), radial-gradient(520px 220px at 100% 0%, rgba(34,211,238,0.22), transparent 60%), linear-gradient(135deg, #0b1121, #05070d)`
+const HEADER_BG = `radial-gradient(520px 220px at 0% 0%, rgba(247,198,21,0.28), transparent 60%), radial-gradient(520px 220px at 100% 0%, rgba(34,211,238,0.22), transparent 60%), linear-gradient(135deg, #0b1121, #0a0c12)`
 
 export type Part = 'standings' | 'participation' | 'history'
 
@@ -73,7 +73,7 @@ export const RecapCard = forwardRef<HTMLDivElement, { s: Session }>(function Rec
 
       <div style={{ padding: '24px 32px 0' }}>
         {podium.length > 0 && (
-          <div style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.min(order.length, 5)}, minmax(0, 1fr))`, gap: 10, alignItems: 'end', borderBottom: `3px solid ${C.lime}`, background: 'linear-gradient(180deg, rgba(182,255,59,0.14), rgba(182,255,59,0))', borderRadius: '16px 16px 0 0', padding: '16px 10px 0' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.min(order.length, 5)}, minmax(0, 1fr))`, gap: 10, alignItems: 'end', borderBottom: `3px solid ${C.lime}`, background: 'linear-gradient(180deg, rgba(247,198,21,0.14), rgba(247,198,21,0))', borderRadius: '16px 16px 0 0', padding: '16px 10px 0' }}>
             {order.map(({ row: p, place: pl }) => {
               const i = pl - 1 // 0 = first place; everyone tied for a place shares it
               return (
@@ -82,7 +82,7 @@ export const RecapCard = forwardRef<HTMLDivElement, { s: Session }>(function Rec
                   <div style={{ fontSize: i === 0 ? 20 : order.length > 3 ? 14 : 16, fontWeight: 800, marginTop: 4, lineHeight: 1.15, overflowWrap: 'anywhere' }}>{p.name}</div>
                   <div style={{ fontSize: 13, color: C.mute, marginTop: 2, fontWeight: 600 }}>{p.wins}W · {p.losses}L</div>
                   <div style={{ fontSize: 11, color: i === 0 ? C.green : C.mute, margin: '1px 0 8px', fontWeight: 800, letterSpacing: 0.8, textTransform: 'uppercase' }}>{podium.filter((x) => x.place === pl).length > 1 ? (pl === 1 ? 'Co-champion' : `Tied ${ordinal(pl)}`) : pl === 1 ? 'Champion' : ordinal(pl)}</div>
-                  <div style={{ height: heightOf(pl), borderRadius: '14px 14px 0 0', border: `1px solid ${i === 0 ? 'rgba(120,190,20,0.5)' : C.line}`, borderBottom: 'none', background: i === 0 ? 'linear-gradient(180deg, rgba(182,255,59,0.4), rgba(182,255,59,0.08))' : C.soft, color: i === 0 ? C.green : C.mute, fontSize: 26, fontWeight: 900, paddingTop: 8 }}>{pl}</div>
+                  <div style={{ height: heightOf(pl), borderRadius: '14px 14px 0 0', border: `1px solid ${i === 0 ? 'rgba(180,140,0,0.5)' : C.line}`, borderBottom: 'none', background: i === 0 ? 'linear-gradient(180deg, rgba(247,198,21,0.4), rgba(247,198,21,0.08))' : C.soft, color: i === 0 ? C.green : C.mute, fontSize: 26, fontWeight: 900, paddingTop: 8 }}>{pl}</div>
                 </div>
               )
             })}
@@ -159,7 +159,7 @@ export const ShareCard = forwardRef<HTMLDivElement, { s: Session; part: Part }>(
                     <td style={{ padding: '8px 6px' }}>{r.losses}</td>
                     <td style={{ padding: '8px 6px' }}>{r.wins + r.losses ? `${Math.round(r.winPct * 100)}%` : '–'}</td>
                     {isScoredSession(s.matches) ? (
-                      <td style={{ padding: '8px 6px', color: r.diff > 0 ? C.green : r.diff < 0 ? '#dc2626' : C.mute, fontWeight: 600 }}>{r.pf + r.pa ? (r.diff > 0 ? `+${r.diff}` : r.diff) : '–'}</td>
+                      <td style={{ padding: '8px 6px', color: r.diff > 0 ? C.good : r.diff < 0 ? '#dc2626' : C.mute, fontWeight: 600 }}>{r.pf + r.pa ? (r.diff > 0 ? `+${r.diff}` : r.diff) : '–'}</td>
                     ) : (
                       <td style={{ padding: '8px 6px', whiteSpace: 'nowrap' }}>{(badges.get(r.name) ?? []).map((a) => a.emoji).join(' ')}</td>
                     )}
@@ -188,7 +188,7 @@ export const ShareCard = forwardRef<HTMLDivElement, { s: Session; part: Part }>(
               <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 9, fontSize: 15 }}>
                 <div style={{ width: 130, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name}</div>
                 <div style={{ flex: 1, height: 16, background: C.soft, borderRadius: 8, overflow: 'hidden' }}>
-                  <div style={{ width: `${(r.played / maxPlayed) * 100}%`, height: '100%', background: `linear-gradient(90deg, ${C.green}, #7fcb00)` }} />
+                  <div style={{ width: `${(r.played / maxPlayed) * 100}%`, height: '100%', background: `linear-gradient(90deg, ${C.green}, #d9a400)` }} />
                 </div>
                 <div style={{ width: 150, textAlign: 'right', color: C.mute, fontSize: 14, whiteSpace: 'nowrap' }}>
                   <b style={{ color: C.ink }}>{r.played}</b> {r.played === 1 ? 'game' : 'games'} · <b style={{ color: C.ink }}>{minutes(r.playMs)}</b>
@@ -365,7 +365,7 @@ export default function Summary({ s, onBack }: { s: Session; onBack: () => void 
 
       {/* Share panel: the saved pictures are made from this same data. */}
       <section className="card relative mt-6 overflow-hidden p-4">
-        <span aria-hidden className="absolute inset-x-0 top-0 h-0.5 bg-accent shadow-[0_0_14px_rgba(182,255,59,0.9)]" />
+        <span aria-hidden className="absolute inset-x-0 top-0 h-0.5 bg-accent shadow-[0_0_14px_rgba(247,198,21,0.9)]" />
         <h2 className="flex items-center gap-2 text-lg font-black tracking-tight">📸 Share the results</h2>
         <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">Save pictures for the group chat: standings, games played, match history and the awards.</p>
         <div className="mt-3 flex gap-2">

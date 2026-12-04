@@ -16,7 +16,12 @@ export default defineConfig(({ command }) => ({
       apply: 'build',
       closeBundle() {
         const f = path.resolve('dist/sw.js')
-        if (fs.existsSync(f)) fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace('__BUILD__', Date.now().toString(36)))
+        if (!fs.existsSync(f)) return
+        // Every built script, style, font and photo: the service worker stores them all on the first visit, so the app (and BOTH background
+        // photos, whichever way the phone is turned) works offline straight away instead of only after a second visit.
+        const dir = path.resolve('dist/assets')
+        const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((n) => /.(js|css|webp|woff2)$/.test(n)).map((n) => './assets/' + n) : []
+        fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace('__BUILD__', Date.now().toString(36)).replace("'__PRECACHE__'", JSON.stringify(files)))
       },
     },
   ],

@@ -55,7 +55,7 @@ export default function Tour({ onDone }: { onDone: () => void }) {
 
         <div className="mt-5 flex items-center justify-center gap-1.5" aria-label={`Step ${i + 1} of ${STEPS.length}`}>
           {STEPS.map((_, n) => (
-            <span key={n} className={`h-1.5 rounded-full transition-all ${n === i ? 'w-6 bg-accent shadow-[0_0_10px_rgba(182,255,59,0.8)]' : 'w-1.5 bg-slate-300 dark:bg-slate-600'}`} />
+            <span key={n} className={`h-1.5 rounded-full transition-all ${n === i ? 'w-6 bg-accent shadow-[0_0_10px_rgba(247,198,21,0.8)]' : 'w-1.5 bg-slate-300 dark:bg-slate-600'}`} />
           ))}
         </div>
 

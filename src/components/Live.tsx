@@ -7,7 +7,7 @@ import { etaIn, etaText, groupWaitMs, longestWait, queueEta, rivalryFor, streakC
 import { TIME_MARK_MIN, chime, setSound, useSound } from '../lib/cues'
 import Board from './Board'
 import { useConfirm } from './Confirm'
-import { HalfCourt, Vs } from './art'
+import { MatchTeams, PlayerRow, ScreenTitle, TeamPanel, VsMark } from './TeamPanel'
 import {
   addCourt, addPlayer, addTeam, cancelMatch, clearPriority, finishMatch, playNext, pullOut, remixCourt, remixNext, renamePlayer, sendBack, planCourtRemoval, removeCourt, MAX_COURTS, setLevel,
   setStatus, substitute, swapOutOfNext, toggleCourtTag, nameTaken, isKing, type Result,
@@ -125,10 +125,12 @@ export default function Live({ s }: { s: Session }) {
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 pt-4 pb-6">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-2 gap-y-2">
-        <div className="w-full min-w-0 text-sm text-slate-500 sm:w-auto dark:text-slate-400">
-          {s.matches.length} {s.matches.length === 1 ? 'game' : 'games'} played · {s.players.filter((p) => p.status === 'active').length} playing
-        </div>
+      <ScreenTitle
+        className="mb-4"
+        title={s.name}
+        sub={<>{s.matches.length} {s.matches.length === 1 ? 'game' : 'games'} played · {s.players.filter((p) => p.status === 'active').length} playing</>}
+      />
+      <div className="mb-3 flex flex-wrap items-center justify-end gap-x-2 gap-y-2">
         <div className="flex flex-wrap gap-2">
           <button className="btn-soft hit !min-h-10 !px-3" onClick={() => setVoiceOpen(true)} aria-label="Announcer voice settings" title="Choose the announcer voice"><Megaphone size={18} /> <span className="hidden min-[480px]:inline">Voice</span></button>
           <button className="btn-soft hit !min-h-10 !px-3" onClick={() => setSound(!sound)} aria-pressed={sound} aria-label={sound ? 'Mute chimes' : 'Turn chimes on'} title={sound ? 'Chimes on (tap to mute). This is the beep when a game starts; use the Call out buttons to announce players.' : 'Chimes off (tap to turn on)'}>
@@ -144,7 +146,7 @@ export default function Live({ s }: { s: Session }) {
         <button
           type="button"
           onClick={() => document.getElementById('next-match')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
-          className="sticky top-14 z-10 mb-1.5 flex w-full items-center gap-2 rounded-xl border border-accent/30 bg-white/90 px-3 py-2 text-left text-sm shadow-sm backdrop-blur lg:hidden dark:bg-slate-950/90"
+          className="glass-strong sticky top-14 z-10 mb-2 flex w-full items-center gap-2 rounded-2xl px-3.5 py-2.5 text-left text-sm lg:hidden"
           aria-label="Show the next match"
         >
           <span className="shrink-0 text-xs font-extrabold tracking-wide text-brand uppercase">Up next</span>
@@ -159,7 +161,7 @@ export default function Live({ s }: { s: Session }) {
         <button
           type="button"
           onClick={() => document.getElementById('waiting-line')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-          className="hit mb-3 flex w-full items-center gap-2 rounded-xl border border-slate-200 bg-white/60 px-3 py-1.5 text-left text-xs font-semibold text-slate-600 lg:hidden dark:border-white/10 dark:bg-white/5 dark:text-slate-300"
+          className="hit card-flat mb-3 flex w-full items-center gap-2 !rounded-2xl px-3.5 py-2 text-left text-xs font-medium text-slate-600 lg:hidden dark:text-slate-300"
           aria-label="Show the waiting line"
         >
           <Users size={14} className="shrink-0" />
@@ -170,7 +172,7 @@ export default function Live({ s }: { s: Session }) {
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0 space-y-4">
-          {note && <div role="status" className="rounded-xl bg-green-100 px-3 py-2 text-sm font-medium text-green-800 dark:bg-green-950 dark:text-green-300">{note}</div>}
+          {note && <div role="status" className="rounded-2xl border border-emerald-500/30 bg-emerald-100 px-3 py-2 text-sm font-medium text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-300">{note}</div>}
           <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-[repeat(2,minmax(0,1fr))]">
             {s.courts.map((c) => (
               <CourtCard key={`${c.id}:${c.match ? c.match.startedAt : 'idle'}`} s={s} c={c} now={now} speaking={speakingId === c.id} onAnnounce={(text) => announce(c.id, text)} onWin={(side, gid) => { if (!c.match || !gameIsArmed(c.match.startedAt)) return; const ids = side === 'a' ? c.match?.a : c.match?.b; if (updateActive((x) => finishMatch(x, c.id, { winner: side, scoreA: null, scoreB: null, expect: gid }))) { buzz('win'); refocusCourt = c.id; showWon(`${join((ids ?? []).map((id) => nameOf(s, id)))} won on ${c.name}`) } }} onScore={() => setScoring(c.id)} onTags={() => setTagFor(c.id)} onSub={(id) => setSubFor({ court: c.id, id })} onRemix={() => remix((x) => remixCourt(x, c.id), c.name)} />
@@ -233,7 +235,7 @@ export default function Live({ s }: { s: Session }) {
       {adding && <AddPlayerSheet s={s} onClose={() => setAdding(false)} />}
       {voiceOpen && <VoiceSheet onClose={() => setVoiceOpen(false)} />}
       {won && (
-        <div key={won.id} role="status" aria-live="polite" className="paddl-in fixed inset-x-3 top-[3.75rem] z-[55] mx-auto flex max-w-md items-center gap-3 rounded-2xl border border-accent/40 bg-slate-900/95 px-3 py-2.5 text-white shadow-[0_0_40px_-10px_rgba(182,255,59,0.6)] backdrop-blur-xl md:top-auto md:bottom-4">
+        <div key={won.id} role="status" aria-live="polite" className="paddl-in fixed inset-x-3 top-[3.75rem] z-[55] mx-auto flex max-w-md items-center gap-3 rounded-2xl border border-accent/40 bg-slate-900/95 px-3 py-2.5 text-white shadow-[0_0_40px_-10px_rgba(247,198,21,0.6)] backdrop-blur-xl md:top-auto md:bottom-4">
           <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent text-accent-ink"><Trophy size={15} /></span>
           <span className="min-w-0 flex-1 text-sm leading-snug font-bold [overflow-wrap:anywhere]">{won.text}</span>
           <button className="btn-toast hit !min-h-9 shrink-0 !px-3" onClick={() => { if (undoIfUnchanged(won.at)) buzz('undo'); setWon(null) }} aria-label="Undo this result"><Undo2 size={15} /> Undo</button>
@@ -287,10 +289,10 @@ function CourtCard({ s, c, now, speaking, onAnnounce, onScore, onSub, onRemix, o
   const call = streakCall(s, c.id)
   const riv = m ? rivalryFor(s, m.a, m.b) : null
   const overTime = !!m && now - m.startedAt >= TIME_MARK_MIN * 60000
-  // Time on court as a bar: lime, then amber from 10 minutes, then red at the time mark.
+  // Time on court as a bar: cyan, then orange from 10 minutes, then red at the time mark (never gold: gold is the brand colour).
   const mins = m ? Math.max(0, now - m.startedAt) / 60000 : 0
   const pct = m ? Math.min(100, (mins / TIME_MARK_MIN) * 100) : 100
-  const barColor = !m ? 'bg-slate-600' : mins >= TIME_MARK_MIN ? 'bg-red-600' : mins >= 10 ? 'bg-amber-400' : 'bg-accent'
+  const barColor = !m ? 'bg-slate-600' : mins >= TIME_MARK_MIN ? 'bg-red-600' : mins >= 10 ? 'bg-amber-400' : 'bg-sky-500'
   const card = useRef<HTMLElement>(null)
   useEffect(() => {
     if (refocusCourt !== c.id) return
@@ -301,15 +303,15 @@ function CourtCard({ s, c, now, speaking, onAnnounce, onScore, onSub, onRemix, o
   }, [c.id])
   return (
     <section ref={card} tabIndex={-1} className="card paddl-in court-new overflow-hidden outline-none">
-      <div className="relative flex items-center justify-between border-b border-slate-200 bg-slate-900 px-4 py-2.5 text-white dark:border-white/10 dark:bg-white/[0.04]">
-        <span aria-hidden className="absolute inset-x-0 top-0 h-1 bg-white/10" />
-        <span aria-hidden title={m ? `${Math.floor(mins)} min on court` : undefined} className={`absolute top-0 left-0 h-1 transition-[width] duration-1000 ${barColor}`} style={{ width: `${pct}%` }} />
-        <h2 className="font-bold whitespace-nowrap">{c.name}</h2>
-        <button onClick={onTags} className="hit ml-2 grid h-8 w-8 place-items-center rounded-full bg-white/15 hover:bg-white/25" aria-label={`${c.name} settings`} title="Court settings: badges and remove"><Settings2 size={15} /></button>
+      <div className="relative flex items-center justify-between border-b border-[var(--glass-line)] px-4 py-2.5">
+        <span aria-hidden className="absolute inset-x-0 top-0 h-[3px] bg-slate-500/20" />
+        <span aria-hidden title={m ? `${Math.floor(mins)} min on court` : undefined} className={`absolute top-0 left-0 h-[3px] transition-[width] duration-1000 ${barColor}`} style={{ width: `${pct}%` }} />
+        <h2 className="font-semibold whitespace-nowrap">{c.name}</h2>
+        <button onClick={onTags} className="hit ml-2 grid h-8 w-8 place-items-center rounded-full bg-slate-500/15 hover:bg-slate-500/25" aria-label={`${c.name} settings`} title="Court settings: badges and remove"><Settings2 size={15} /></button>
         {m && (
           <button
             onClick={() => onAnnounce(courtCall(c.name, m.a.map((id) => nameOf(s, id)), m.b.map((id) => nameOf(s, id))))}
-            className={`hit ml-3 grid h-8 w-8 place-items-center rounded-full ${speaking ? 'speaking-pulse bg-accent text-accent-ink' : 'bg-white/15 hover:bg-white/25'}`}
+            className={`hit ml-3 grid h-8 w-8 place-items-center rounded-full ${speaking ? 'speaking-pulse bg-accent text-accent-ink' : 'bg-slate-500/15 hover:bg-slate-500/25'}`}
             aria-label={speaking ? `Stop announcing ${c.name}` : `Call out ${c.name}`}
             aria-pressed={speaking}
             title={speaking ? 'Calling out the players. Tap to stop.' : 'Call out the players on this court'}
@@ -319,8 +321,8 @@ function CourtCard({ s, c, now, speaking, onAnnounce, onScore, onSub, onRemix, o
         )}
         <span className="flex-1" />
         {m && (
-          <span className="flex items-center gap-1 text-xs font-medium text-slate-300">
-            {winners && m.streak > 0 && <span className="mr-1 flex items-center gap-1 rounded-full bg-white/20 px-2 py-0.5"><Crown size={12} /> {m.streak} in a row</span>}
+          <span className="flex items-center gap-1 text-xs font-medium text-slate-500 dark:text-slate-300">
+            {winners && m.streak > 0 && <span className="mr-1 flex items-center gap-1 rounded-full bg-accent/20 px-2 py-0.5 text-green-700 dark:text-accent"><Crown size={12} /> {m.streak} in a row</span>}
             <Clock size={12} /> {elapsed(m.startedAt, now)}
           </span>
         )}
@@ -336,21 +338,17 @@ function CourtCard({ s, c, now, speaking, onAnnounce, onScore, onSub, onRemix, o
       {call && <div className="flex items-center gap-1.5 bg-amber-50 px-3 py-1.5 text-sm font-bold text-amber-900 dark:bg-amber-950/50 dark:text-amber-200"><Crown size={15} /> {call}</div>}
       {m ? (
         <div className="p-3">
-          {/* The court: far half on top, the net, then the near half. Partners stand in the left and right service courts. */}
-          <div className="overflow-hidden rounded-2xl border border-slate-200 shadow-inner dark:border-white/10" role="group" aria-label={`${c.name} court`}>
-            <Half s={s} ids={m.a} side="far" kings={winners && m.streak > 0 ? streakHolders(m) : undefined} onSub={onSub} />
-            <div className="relative z-10 flex items-center gap-2 bg-slate-900 px-3 py-1.5 text-[10px] font-black tracking-[0.3em] text-slate-300 dark:bg-black/60" aria-hidden>
-              <span className="h-px flex-1 bg-[repeating-linear-gradient(90deg,#8a97b1_0_3px,transparent_3px_7px)]" />
-              <Vs />
-              <span className="h-px flex-1 bg-[repeating-linear-gradient(90deg,#8a97b1_0_3px,transparent_3px_7px)]" />
-            </div>
-            <Half s={s} ids={m.b} side="near" onSub={onSub} />
-          </div>
-          <div className="mt-2 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
+          {/* Two team panels side by side. Partners are stacked INSIDE their own panel, so nobody can read it as Tan with Yna. */}
+          <MatchTeams label={`${c.name} court`}>
+            <Half s={s} ids={m.a} team={1} kings={winners && m.streak > 0 ? streakHolders(m) : undefined} onSub={onSub} />
+            <VsMark />
+            <Half s={s} ids={m.b} team={2} onSub={onSub} />
+          </MatchTeams>
+          <div className="mt-3 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
             <button className="btn-primary !min-h-12 min-w-0 !justify-start !px-4" onClick={() => onWin('a', m.gid)} aria-label={`${join(m.a.map((id) => nameOf(s, id)))} won`}>
               <Trophy size={18} className="shrink-0" /> <span className="truncate">{join(m.a.map((id) => nameOf(s, id)))} won</span>
             </button>
-            <button className="btn-primary !min-h-12 min-w-0 !justify-start !px-4" onClick={() => onWin('b', m.gid)} aria-label={`${join(m.b.map((id) => nameOf(s, id)))} won`}>
+            <button className="btn-soft !min-h-12 min-w-0 !justify-start !px-4" onClick={() => onWin('b', m.gid)} aria-label={`${join(m.b.map((id) => nameOf(s, id)))} won`}>
               <Trophy size={18} className="shrink-0" /> <span className="truncate">{join(m.b.map((id) => nameOf(s, id)))} won</span>
             </button>
           </div>
@@ -378,26 +376,25 @@ function CourtCard({ s, c, now, speaking, onAnnounce, onScore, onSub, onRemix, o
   )
 }
 
-/** One team's half of the court: grass-green surface, white lines, partners in the left and right service courts. */
-function Half({ s, ids, side, kings, onSub }: { s: Session; ids: string[]; side: 'near' | 'far'; kings?: string[]; onSub: (id: string) => void }) {
+/** One team's panel on a court: its players stacked, each a button that opens the swap sheet. */
+function Half({ s, ids, team, kings, onSub }: { s: Session; ids: string[]; team: 1 | 2; kings?: string[]; onSub: (id: string) => void }) {
   return (
-    <div className="relative bg-gradient-to-b from-emerald-600 to-emerald-700 text-white dark:from-emerald-700 dark:to-emerald-800">
-      <HalfCourt side={side} className="pointer-events-none absolute inset-0 h-full w-full text-white/70" />
-      <div className={`relative grid min-h-[5.5rem] ${ids.length > 1 ? 'grid-cols-[repeat(2,minmax(0,1fr))]' : 'grid-cols-[minmax(0,1fr)]'} ${side === 'far' ? 'items-start pt-3 pb-5' : 'items-end pt-5 pb-3'}`}>
-        {ids.map((id) => (
+    <TeamPanel team={team}>
+      {ids.map((id) => (
+        <PlayerRow key={id} team={team}>
           <button
-            key={id}
             onClick={() => onSub(id)}
             title="Tap to swap this player"
-            className={`mx-2 truncate rounded-xl px-2 py-2.5 text-center text-base font-black tracking-tight shadow-lg backdrop-blur-sm transition active:scale-95 ${
-              kings?.includes(id) ? 'bg-amber-300 text-amber-950 ring-2 ring-amber-100/80' : 'bg-slate-950/70 text-white ring-1 ring-white/25 hover:bg-slate-950/85'
+            className={`flex min-h-11 min-w-0 flex-1 items-center gap-1.5 rounded-xl px-1 text-left text-[15px] leading-tight font-medium [overflow-wrap:anywhere] transition active:scale-[0.97] ${
+              kings?.includes(id) ? 'bg-accent text-accent-ink' : 'hover:bg-white/10'
             }`}
           >
-            {nameOf(s, id)}
+            {kings?.includes(id) && <Crown size={14} className="shrink-0" aria-label="on a winning streak" />}
+            <span className="min-w-0">{nameOf(s, id)}</span>
           </button>
-        ))}
-      </div>
-    </div>
+        </PlayerRow>
+      ))}
+    </TeamPanel>
   )
 }
 
@@ -668,9 +665,9 @@ function NextMatch({ s, eta, upcoming, freeCourts, waiting, need, onPick, onSwap
   const winners = s.config.mode === 'winners'
   const unitWord = s.config.format === 'teams' ? 'team' : 'player'
   return (
-    <section id="next-match" key={next ? [...next.a, ...(next.b ?? [])].join() : 'none'} className="scroll-mt-28 card paddl-in border-2 border-green-600/40 bg-green-50/60 p-4 dark:bg-green-950/20">
+    <section id="next-match" key={next ? [...next.a, ...(next.b ?? [])].join() : 'none'} className="scroll-mt-28 card paddl-in !border-accent/45 p-4">
       <div className="mb-2 flex items-center justify-between">
-        <h2 className="text-sm font-extrabold tracking-wide text-green-700 uppercase dark:text-green-400">{s.config.mode === 'mystery' ? 'Next match (a surprise: teams are re-mixed when it starts)' : 'Next match'}</h2>
+        <h2 className="text-[11px] font-medium tracking-[0.09em] text-green-700 uppercase dark:text-accent">{s.config.mode === 'mystery' ? 'Next match (a surprise: teams are re-mixed when it starts)' : 'Next match'}</h2>
         <div className="flex items-center gap-2">
           <span className="hidden text-xs text-slate-500 sm:inline">{freeCourts ? 'starting on a free court' : 'when a court frees up'}</span>
           {next && (
@@ -681,15 +678,15 @@ function NextMatch({ s, eta, upcoming, freeCourts, waiting, need, onPick, onSwap
         </div>
       </div>
       {next ? (
-        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-center gap-2 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
-          <TeamBox s={s} ids={next.a} onPick={onPick} onSwap={onSwap} canSwap={waiting > need} />
-          <div className="flex justify-center">{next.b ? <Vs /> : <span className="text-xs font-bold tracking-widest text-slate-500 dark:text-slate-400">CHALLENGE</span>}</div>
+        <MatchTeams label="Next match">
+          <TeamBox s={s} team={1} ids={next.a} onPick={onPick} onSwap={onSwap} canSwap={waiting > need} />
+          {next.b ? <VsMark /> : <span className="grid place-items-center text-[10px] font-semibold tracking-widest text-slate-500 dark:text-slate-400">VS</span>}
           {next.b ? (
-            <TeamBox s={s} ids={next.b} onPick={onPick} onSwap={onSwap} canSwap={waiting > need} />
+            <TeamBox s={s} team={2} ids={next.b} onPick={onPick} onSwap={onSwap} canSwap={waiting > need} />
           ) : (
-            <div className="rounded-xl border border-dashed border-slate-300 p-3 text-center text-sm text-slate-500 dark:border-slate-600">the winners holding the court</div>
+            <div className="grid place-items-center rounded-2xl border border-dashed border-slate-400/60 p-3 text-center text-sm text-slate-500 dark:text-slate-400">the winners holding the court</div>
           )}
-        </div>
+        </MatchTeams>
       ) : (
         <p className="text-sm text-slate-600 dark:text-slate-300">
           {waiting === 0
@@ -733,27 +730,27 @@ function NextMatch({ s, eta, upcoming, freeCourts, waiting, need, onPick, onSwap
   )
 }
 
-function TeamBox({ s, ids, onPick, onSwap, canSwap }: { s: Session; ids: string[]; onPick: (id: string) => void; onSwap: (id: string) => void; canSwap: boolean }) {
+function TeamBox({ s, team, ids, onPick, onSwap, canSwap }: { s: Session; team: 1 | 2; ids: string[]; onPick: (id: string) => void; onSwap: (id: string) => void; canSwap: boolean }) {
   return (
-    <div className={`grid gap-1.5 ${ids.length > 1 ? 'grid-cols-[repeat(2,minmax(0,1fr))]' : 'grid-cols-[minmax(0,1fr)]'}`}>
+    <TeamPanel team={team}>
       {ids.map((id) => (
-        <div key={id} className="flex min-h-11 flex-wrap overflow-hidden rounded-xl bg-white shadow-sm dark:bg-slate-800">
-          <button onClick={() => onPick(id)} className="min-w-[5.5rem] flex-1 truncate px-2 py-2 text-center font-bold" title="More options">
+        <PlayerRow key={id} team={team}>
+          <button onClick={() => onPick(id)} className="min-h-11 min-w-0 flex-1 rounded-xl px-1 text-left text-[15px] leading-tight font-medium [overflow-wrap:anywhere] hover:bg-white/10" title="More options">
             {nameOf(s, id)}
           </button>
           {canSwap && (
             <button
               onClick={() => onSwap(id)}
-              className="grid h-11 w-11 shrink-0 grow place-items-center border-l border-t border-slate-200 text-slate-500 hover:bg-slate-100 hover:text-green-700 dark:border-slate-700 dark:hover:bg-slate-700 min-[460px]:grow-0 min-[460px]:border-t-0"
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-slate-500 hover:bg-white/10 hover:text-green-700 dark:text-slate-400 dark:hover:text-accent"
               aria-label={`Swap ${nameOf(s, id)} out`}
               title="Swap out: next in line steps up"
             >
-              <Repeat2 size={17} />
+              <Repeat2 size={16} />
             </button>
           )}
-        </div>
+        </PlayerRow>
       ))}
-    </div>
+    </TeamPanel>
   )
 }
 
@@ -834,7 +831,7 @@ function TagSheet({ s, courtId, onClose, onNote }: { s: Session; courtId: string
                 <span className="block font-bold">{COURT_TAGS[tag].label}</span>
                 <span className="block text-xs text-slate-500 dark:text-slate-400">{COURT_TAGS[tag].hint}</span>
               </span>
-              <span aria-hidden className={`relative h-7 w-12 shrink-0 rounded-full transition ${on ? 'bg-accent shadow-[0_0_14px_rgba(182,255,59,0.55)]' : 'bg-slate-300 dark:bg-slate-700'}`}>
+              <span aria-hidden className={`relative h-7 w-12 shrink-0 rounded-full transition ${on ? 'bg-accent shadow-[0_0_14px_rgba(247,198,21,0.55)]' : 'bg-slate-300 dark:bg-slate-700'}`}>
                 <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${on ? 'left-[22px]' : 'left-0.5'}`} />
               </span>
             </button>

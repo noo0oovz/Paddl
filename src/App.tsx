@@ -80,14 +80,14 @@ function Shell({ s, tab, setTab, onHelp, onData, onInstall }: { s: Session; tab:
   return (
     <div className="flex min-h-full flex-col md:flex-row">
       {dialog}
-      <nav className="sticky top-0 z-20 hidden w-56 shrink-0 flex-col gap-1 self-start border-r border-slate-200 bg-white/70 p-3 backdrop-blur-xl md:flex md:h-dvh dark:border-white/10 dark:bg-slate-950/60">
+      <nav className="glass-strong sticky top-0 z-20 hidden w-60 shrink-0 flex-col gap-1 self-start !rounded-none !border-y-0 !border-l-0 p-3 md:flex md:h-dvh">
         <button className="mb-2 px-2 text-left" onClick={() => openSession(null)} title="All sessions">
-          <div className="text-xl font-black tracking-tight text-brand">PADDL</div>
+          <div className="text-xl font-bold tracking-tight text-brand italic">Paddl</div>
           <div className="truncate text-xs text-slate-500">{s.name}</div>
           <div className="text-xs text-slate-400">{MODE_INFO[s.config.mode].label}</div>
         </button>
         {tabs.map((t) => (
-          <button key={t.id} onClick={() => setTab(t.id)} className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold ${tab === t.id ? 'bg-accent text-accent-ink shadow-[0_6px_20px_-8px_rgba(182,255,59,0.7)]' : 'text-slate-600 hover:bg-slate-900/5 dark:text-slate-300 dark:hover:bg-white/10'}`}>
+          <button key={t.id} onClick={() => setTab(t.id)} className={`flex min-h-11 items-center gap-3 rounded-2xl px-3 text-sm font-semibold ${tab === t.id ? 'bg-accent text-accent-ink shadow-[0_6px_20px_-8px_rgba(247,198,21,0.7)]' : 'text-slate-600 hover:bg-slate-900/5 dark:text-slate-300 dark:hover:bg-white/10'}`}>
             <t.icon size={18} /> {t.label}
           </button>
         ))}
@@ -105,10 +105,10 @@ function Shell({ s, tab, setTab, onHelp, onData, onInstall }: { s: Session; tab:
       </nav>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-slate-200 bg-white/75 px-4 py-2 backdrop-blur-xl md:hidden dark:border-white/10 dark:bg-slate-950/70">
-          <button className="hit min-w-0 py-1 text-left" onClick={() => openSession(null)}>
-            <div className="truncate text-base font-extrabold leading-tight" title={s.name}>{s.name}</div>
-            <div className="truncate text-xs text-slate-500">{MODE_INFO[s.config.mode].label}</div>
+        <header className="sticky top-0 z-20 flex items-center justify-between gap-2 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-1.5 md:hidden">
+          <button className="hit min-w-0 py-1 pl-1 text-left" onClick={() => openSession(null)} title={`${s.name} · ${MODE_INFO[s.config.mode].label}`}>
+            <div className="text-lg font-bold tracking-tight text-brand italic">Paddl</div>
+            <div className="sr-only">{s.name}</div>
           </button>
           <div className="flex shrink-0 items-center gap-1">
             <UndoButton />
@@ -117,7 +117,7 @@ function Shell({ s, tab, setTab, onHelp, onData, onInstall }: { s: Session; tab:
           </div>
         </header>
 
-        <main className="flex-1 pb-20 md:pb-0">
+        <main className="flex-1 pb-28 md:pb-0">
           {/* keyed by tab so each one fades in when chosen (tab-in is switched off for people who prefer reduced motion) */}
           <div key={tab} className="tab-in">
             {tab === 'live' && <Live s={s} />}
@@ -126,9 +126,9 @@ function Shell({ s, tab, setTab, onHelp, onData, onInstall }: { s: Session; tab:
           </div>
         </main>
 
-        <nav className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-3 border-t border-slate-200 bg-white/80 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden dark:border-white/10 dark:bg-slate-950/75">
+        <nav className="glass-strong fixed inset-x-4 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 grid grid-cols-3 gap-1 !rounded-full p-1.5 md:hidden">
           {tabs.map((t) => (
-            <button key={t.id} onClick={() => setTab(t.id)} className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs font-semibold ${tab === t.id ? 'text-brand' : 'text-slate-500'}`}>
+            <button key={t.id} onClick={() => setTab(t.id)} className={`flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-full text-[10.5px] font-medium ${tab === t.id ? 'border border-[var(--glass-line)] bg-white/10 text-brand shadow-[inset_0_1px_0_var(--glass-hi)]' : 'text-slate-500 dark:text-slate-400'}`}>
               <t.icon size={22} /> {t.label}
             </button>
           ))}
@@ -211,7 +211,7 @@ function Home({ onNew, onHelp, onData, onInstall }: { onNew: () => void; onHelp:
           <ol className="grid gap-2 sm:grid-cols-3">
             {[
               ['👥', 'Add players', 'Paste your list and pick your courts and a mode.'],
-              ['🏆', 'Tap the winner', 'When a game ends, tap the green button for the winning team. The next match starts itself.'],
+              ['🏆', 'Tap the winner', 'When a game ends, tap the gold button for the winning team. The next match starts itself.'],
               ['📸', 'Share the recap', 'End the session for standings, history and images for the group chat.'],
             ].map(([e, title, text], i) => (
               <li key={title} className="card p-4">

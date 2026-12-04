@@ -1,14 +1,51 @@
 @import "tailwindcss";
 
-/* Dark mode is driven by a .dark class on <html> (set from the theme switch, or the OS when on "Auto"). */
+/* Dark mode is driven by a .dark class on <html> (set from the theme switch). */
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* ---------------------------------------------------------------------------------------------
- * NEON COURT palette
+ * Fonts. Inter is bundled (same origin) so it works offline; the service worker caches the files.
+ * The upright file covers weights 400 to 700, the italic file is for the big screen titles only.
+ * ------------------------------------------------------------------------------------------- */
+@font-face {
+  font-family: 'Inter Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(@fontsource-variable/inter/files/inter-latin-wght-normal.woff2) format('woff2-variations');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Inter Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(@fontsource-variable/inter/files/inter-latin-ext-wght-normal.woff2) format('woff2-variations');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Inter Variable';
+  font-style: italic;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(@fontsource-variable/inter/files/inter-latin-wght-italic.woff2) format('woff2-variations');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Inter Variable';
+  font-style: italic;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(@fontsource-variable/inter/files/inter-latin-ext-wght-italic.woff2) format('woff2-variations');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * GOLD GLASS palette
  * The whole app is written with Tailwind's slate / green / amber / sky / red colours. Re-mapping those
  * here re-colours every screen at once, so light and dark both stay consistent.
- *   slate -> cool ink-blue neutrals     green -> electric lime (the brand accent)
- *   sky   -> cyan                       amber -> warm gold          red -> hot coral
+ *   slate -> cool ink-blue neutrals     green -> GOLD (the brand accent; success uses emerald)
+ *   sky   -> cyan                       amber -> orange (warnings, so they never look like the brand gold)
  * ------------------------------------------------------------------------------------------- */
 @theme {
   --color-slate-50: #f6f8fc;
@@ -23,18 +60,26 @@
   --color-slate-900: #0c1121;
   --color-slate-950: #060913;
 
-  /* Lime: 500/600 are the solid brand fills (dark text sits on them), 700-900 are readable text on light surfaces. */
-  --color-green-50: #f4ffe0;
-  --color-green-100: #e6ffb3;
-  --color-green-200: #d2ff7d;
-  --color-green-300: #c3ff55;
-  --color-green-400: #b6ff3b;
-  --color-green-500: #b6ff3b; /* the brand lime is 400-600 on purpose (500 used to be a darker shade, so the scale went light, dark, light) */
-  --color-green-600: #b6ff3b;
-  --color-green-700: #3f6b00;
-  --color-green-800: #345700;
-  --color-green-900: #2a4600;
-  --color-green-950: #14210a;
+  /* Gold: 400-600 are the solid brand fills (dark ink #1a1300 sits on them, 11.5:1), 700-900 are readable text on light surfaces
+     (#8a6500 is 5.3:1 on white and 4.75:1 on the light page). White text on gold is only 1.6:1: never do it. */
+  --color-green-50: #fff9e0;
+  --color-green-100: #ffefa8;
+  --color-green-200: #ffe27a;
+  --color-green-300: #ffd84a;
+  --color-green-400: #f7c615;
+  --color-green-500: #f7c615;
+  --color-green-600: #f7c615;
+  --color-green-700: #8a6500;
+  --color-green-800: #7a5a00;
+  --color-green-900: #5c4300;
+  --color-green-950: #261c00;
+
+  /* A real green, for things that are SUCCESS (not the brand). */
+  --color-emerald-100: #d3f5e2;
+  --color-emerald-300: #6ee7a8;
+  --color-emerald-500: #22c55e;
+  --color-emerald-700: #15803d;
+  --color-emerald-950: #06281a;
 
   --color-sky-100: #d5f6fd;
   --color-sky-300: #67e3f9;
@@ -42,52 +87,69 @@
   --color-sky-800: #0b5e72;
   --color-sky-950: #062a35;
 
-  --color-amber-50: #fff8e6;
-  --color-amber-100: #ffeec2;
-  --color-amber-200: #ffe08a;
-  --color-amber-300: #ffd25c;
-  --color-amber-400: #ffc233;
-  --color-amber-500: #ffb000;
-  --color-amber-600: #c98600;
-  --color-amber-900: #5c3d00;
-  --color-amber-950: #2b1c00;
+  /* Warnings are orange so they can never be mistaken for the brand gold (gold and the old amber were the same colour). */
+  --color-amber-50: #fff3e4;
+  --color-amber-100: #ffe3c2;
+  --color-amber-200: #ffcf94;
+  --color-amber-300: #ffb866;
+  --color-amber-400: #ff9f2e;
+  --color-amber-500: #ff8a00;
+  --color-amber-600: #c96a00;
+  --color-amber-900: #5c3000;
+  --color-amber-950: #2b1500;
 
   --color-red-50: #fff1f1;
   --color-red-300: #ff9b9b;
-  /* 4.8:1 against white, both as a button fill under white text and as text on a white card (the brighter #f0364a gave 3.94). Dark-theme red TEXT is brightened further down. */
+  /* 4.8:1 against white, both as a button fill under white text and as text on a white card. Dark-theme red TEXT is brightened further down. */
   --color-red-600: #d92b3f;
   --color-red-700: #d41f35;
   --color-red-800: #9d1426;
   --color-red-900: #6e0f1d;
   --color-red-950: #2e0810;
 
-  --color-accent: #b6ff3b;
-  --color-accent-ink: #0b1400;
+  --color-accent: #f7c615;
+  --color-accent-ink: #1a1300;
   --color-cyan: #22d3ee;
+  --color-team2: #7fd0ff;
 
-  --font-display: ui-sans-serif, system-ui, -apple-system, "Segoe UI Variable Display", "Segoe UI", Roboto, sans-serif;
+  --font-display: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI Variable Display', 'Segoe UI', Roboto, sans-serif;
+
+  /* Lighter type: the old 700-900 weights were heavy. Names and buttons are 500-600, only the big italic titles are 700. */
+  --font-weight-medium: 500;
+  --font-weight-semibold: 500;
+  --font-weight-bold: 600;
+  --font-weight-extrabold: 600;
+  --font-weight-black: 600;
 }
 
 :root {
   color-scheme: light;
   --bg: #eef2fa;
-  --glow-a: rgba(63, 107, 0, 0.1);
-  --glow-b: rgba(34, 211, 238, 0.14);
-  --grid: rgba(15, 23, 42, 0.055);
-  --glass: rgba(255, 255, 255, 0.78);
-  --glass-line: rgba(15, 23, 42, 0.09);
-  --card-glow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 8px 28px -12px rgba(15, 23, 42, 0.18);
+  /* the glass: a white veil over the photo, a hairline edge, a bright top edge, a soft shadow */
+  --glass: rgba(255, 255, 255, 0.72);
+  --glass-strong: rgba(255, 255, 255, 0.86);
+  --glass-flat: rgba(255, 255, 255, 0.9);
+  --glass-line: rgba(15, 23, 42, 0.1);
+  --glass-hi: rgba(255, 255, 255, 0.9);
+  --card-glow: inset 0 1px 0 var(--glass-hi), 0 8px 28px -12px rgba(15, 23, 42, 0.22);
+  /* the photo behind everything, and how much of it shows through (light theme: a heavy white veil) */
+  --photo-veil: linear-gradient(180deg, rgba(238, 242, 250, 0.78), rgba(238, 242, 250, 0.92) 28%, #eef2fa 52%);
+  --photo-side: linear-gradient(90deg, rgba(238, 242, 250, 0.5), rgba(238, 242, 250, 0) 100%);
+  --title-gold: #a87a00;
 }
 
 :root.dark {
   color-scheme: dark;
-  --bg: #05070d;
-  --glow-a: rgba(182, 255, 59, 0.1);
-  --glow-b: rgba(34, 211, 238, 0.12);
-  --grid: rgba(150, 175, 255, 0.055);
-  --glass: rgba(16, 22, 40, 0.72);
-  --glass-line: rgba(160, 185, 255, 0.13);
-  --card-glow: 0 0 0 1px rgba(182, 255, 59, 0.02), 0 12px 36px -14px rgba(0, 0, 0, 0.7);
+  --bg: #0a0c12;
+  --glass: rgba(18, 21, 30, 0.58);
+  --glass-strong: rgba(14, 17, 24, 0.7);
+  --glass-flat: rgba(16, 19, 27, 0.78);
+  --glass-line: rgba(255, 255, 255, 0.15);
+  --glass-hi: rgba(255, 255, 255, 0.28);
+  --card-glow: inset 0 1px 0 var(--glass-hi), 0 10px 30px -14px rgba(0, 0, 0, 0.7);
+  --photo-veil: linear-gradient(180deg, rgba(10, 12, 18, 0.12) 0, rgba(10, 12, 18, 0.1) 22%, rgba(10, 12, 18, 0.62) 44%, rgba(10, 12, 18, 0.92) 64%, #0a0c12 82%);
+  --photo-side: linear-gradient(90deg, rgba(6, 8, 13, 0.62), rgba(6, 8, 13, 0.14) 55%, rgba(6, 8, 13, 0) 100%);
+  --title-gold: #f7c615;
   --color-slate-400: #a6b2ca;
   --color-slate-500: #94a1bb;
 }
@@ -102,24 +164,36 @@ body {
   @apply text-slate-900 antialiased dark:text-slate-100;
   background-color: var(--bg);
   font-family: var(--font-display);
-  font-feature-settings: "tnum", "cv11";
+  font-feature-settings: 'tnum', 'cv11';
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior-y: contain;
 }
 
-/* Soft court-line grid and two colour glows behind everything. Fixed, so it never scrolls or costs layout. */
+/* The night-court photo behind everything. One fixed layer (never scrolls, no layout cost): the photo, then a veil that keeps text readable.
+   Portrait phones get the portrait photo with the ball in the top-right corner beside the title; wider screens get the landscape photo as it is.
+   If the image has not arrived yet, or the browser cannot show it, the plain page colour is what you see. */
 body::before {
-  content: "";
+  content: '';
   position: fixed;
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background:
-    radial-gradient(60rem 36rem at 12% -10%, var(--glow-a), transparent 60%),
-    radial-gradient(54rem 32rem at 100% 0%, var(--glow-b), transparent 58%),
-    linear-gradient(var(--grid) 1px, transparent 1px) 0 0 / 44px 44px,
-    linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0 / 44px 44px;
-  mask-image: linear-gradient(to bottom, #000 40%, rgba(0, 0, 0, 0.55));
+  height: 100lvh;
+  background-color: var(--bg);
+  background-image: var(--photo-side), var(--photo-veil), url('./assets/bg-portrait.webp');
+  background-repeat: no-repeat;
+  /* The photo is 941 x 1672 and its ball is centred at about 88% across and 50% down (it is 26% of the width). Scaled to 120% of the screen width
+     (430px at least), and shifted so the ball lands in the top-right corner of the header, beside the title. */
+  --ph: max(380px, 100vw);
+  background-size: 100% 100%, 100% 100%, var(--ph) auto;
+  background-position: 0 0, 0 0, 100% calc(4.4rem - var(--ph) * 1.78 * 0.5 + 0.5rem);
+}
+@media (orientation: landscape) {
+  body::before {
+    background-image: var(--photo-side), var(--photo-veil), url('./assets/bg-landscape.webp');
+    background-size: 100% 100%, 100% 100%, cover;
+    background-position: 0 0, 0 0, center;
+  }
 }
 
 /* ---- Components ----------------------------------------------------------------------------- */
@@ -129,30 +203,57 @@ body::before {
   overflow-wrap: anywhere;
 }
 
-@utility card {
-  @apply rounded-2xl border backdrop-blur-md;
+/* Frosted glass: a translucent fill, a hairline edge, a bright top edge, and blur + saturation of what is behind. Use it on a few large surfaces
+   (bars, sheets, menus, the main cards). Never on every row of a long list: that is what .card-flat is for. */
+@utility glass {
   background: var(--glass);
-  border-color: var(--glass-line);
+  border: 1px solid var(--glass-line);
   box-shadow: var(--card-glow);
+  -webkit-backdrop-filter: blur(22px) saturate(1.6);
+  backdrop-filter: blur(22px) saturate(1.6);
+}
+@utility glass-strong {
+  background: var(--glass-strong);
+  border: 1px solid var(--glass-line);
+  box-shadow: var(--card-glow);
+  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  backdrop-filter: blur(24px) saturate(1.6);
+}
+/* The same look with no blur: rows of a table, the Board's court cards, anything that repeats many times. */
+@utility card-flat {
+  @apply rounded-2xl;
+  background: var(--glass-flat);
+  border: 1px solid var(--glass-line);
+  box-shadow: inset 0 1px 0 var(--glass-hi);
+}
+@utility card {
+  @apply rounded-[22px] glass;
 }
 @utility btn {
-  @apply inline-flex min-h-11 select-none items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold tracking-tight transition active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40;
+  @apply inline-flex min-h-11 select-none items-center justify-center gap-2 rounded-full px-4 text-[13px] font-semibold tracking-tight transition active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40;
 }
-/* Primary: electric lime with dark ink for contrast, plus a soft glow. */
+/* Primary: solid gold with dark ink (11.5:1), a soft glow. */
 @utility btn-primary {
   @apply btn bg-accent text-accent-ink hover:brightness-105;
-  box-shadow: 0 0 0 1px rgba(182, 255, 59, 0.5), 0 6px 22px -6px rgba(182, 255, 59, 0.55);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 8px 22px -8px rgba(247, 198, 21, 0.7);
 }
 @utility btn-soft {
-  @apply btn border border-slate-200 bg-white/70 text-slate-800 hover:bg-white dark:border-white/10 dark:bg-white/5 dark:text-slate-100 dark:hover:bg-white/10;
+  @apply btn text-slate-800 dark:text-slate-100;
+  background: var(--glass);
+  border: 1px solid var(--glass-line);
+  box-shadow: inset 0 1px 0 var(--glass-hi);
+  &:hover {
+    background: var(--glass-strong);
+  }
 }
 /* A button on the dark result toast, which is dark in BOTH themes (btn-soft is white in the light theme). */
 @utility btn-toast {
   @apply btn border border-white/25 bg-white/10 text-white hover:bg-white/20;
 }
+/* Danger stays SOLID: its white text must stay 4.8:1, which a see-through fill could not promise. */
 @utility btn-danger {
   @apply btn bg-red-600 text-white hover:bg-red-700;
-  box-shadow: 0 6px 20px -8px rgba(240, 54, 74, 0.6);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 6px 20px -8px rgba(240, 54, 74, 0.6);
 }
 /* A compact control that still has a 44px touch area: the invisible ::after grows the HIT area to at least 44 x 44 around the
    control without changing its size or moving anything. Use it where the look must stay small (court headers, tight rows). */
@@ -171,49 +272,81 @@ body::before {
   @apply btn text-slate-600 hover:bg-slate-900/5 dark:text-slate-300 dark:hover:bg-white/10;
 }
 @utility input {
-  @apply min-h-11 w-full rounded-xl border border-slate-300 bg-white/80 px-3 text-base outline-none focus:border-green-700 focus:ring-2 focus:ring-accent/40 dark:border-white/15 dark:bg-white/5 dark:focus:border-accent;
+  @apply min-h-11 w-full rounded-2xl px-3 text-base outline-none focus:border-green-700 focus:ring-2 focus:ring-accent/40 dark:focus:border-accent;
+  background: var(--glass);
+  border: 1px solid var(--glass-line);
+  box-shadow: inset 0 1px 0 var(--glass-hi);
 }
-/* Radius scale: cards rounded-2xl, controls rounded-xl, pills rounded-full, the Board's big cards rounded-3xl. */
+/* Radius scale: cards 22px, controls pill or rounded-2xl, the Board's big cards rounded-3xl. */
 /* A pill button (a name in the waiting line, a regular in Setup). hit keeps a 44px touch area; chip-accent is the highlighted one. */
 @utility chip {
-  @apply hit inline-flex items-center rounded-full bg-slate-100 px-3 py-1.5 text-sm font-medium transition hover:bg-slate-200 active:scale-[0.97] dark:bg-slate-800 dark:hover:bg-slate-700;
+  @apply hit inline-flex items-center rounded-full px-3 py-1.5 text-sm font-medium transition active:scale-[0.97];
+  background: var(--glass);
+  border: 1px solid var(--glass-line);
+  box-shadow: inset 0 1px 0 var(--glass-hi);
+  &:hover {
+    background: var(--glass-strong);
+  }
 }
 @utility chip-accent {
   @apply hit inline-flex items-center rounded-full bg-green-100 px-3 py-1.5 text-sm font-semibold text-green-800 transition hover:brightness-95 active:scale-[0.97] dark:bg-green-950 dark:text-green-300;
 }
 /* A dropdown that matches .input (height, radius, colours in both themes). */
 @utility select {
-  @apply min-h-11 rounded-xl border border-slate-300 bg-white/80 px-2 text-sm outline-none focus:border-green-700 focus:ring-2 focus:ring-accent/40 dark:border-white/15 dark:bg-slate-900 dark:focus:border-accent;
+  @apply min-h-11 rounded-2xl px-2 text-sm outline-none focus:border-green-700 focus:ring-2 focus:ring-accent/40 dark:focus:border-accent;
+  background: var(--glass-strong);
+  border: 1px solid var(--glass-line);
 }
 @utility label {
-  @apply mb-1.5 block text-xs font-bold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400;
+  @apply mb-1.5 block text-[11px] font-medium uppercase tracking-[0.09em] text-slate-500 dark:text-slate-400;
 }
-/* Lime-on-light text must be the dark lime to stay readable; on dark surfaces use the bright one. */
+/* Gold-on-light text must be the dark gold to stay readable; on dark surfaces use the bright one. */
 @utility text-brand {
   @apply text-green-700 dark:text-accent;
 }
 /* A glowing "live" dot. */
 @utility live-dot {
   @apply inline-block h-2 w-2 rounded-full bg-accent;
-  box-shadow: 0 0 0 0 rgba(182, 255, 59, 0.7);
+  box-shadow: 0 0 0 0 rgba(247, 198, 21, 0.7);
   animation: pulse-dot 1.8s infinite;
+}
+/* The big italic screen title: white (ink in the light theme) then gold. Only used by ScreenTitle. */
+@utility title-display {
+  font-style: italic;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.45);
+}
+:root:not(.dark) .title-display {
+  text-shadow: none;
 }
 
 @keyframes pulse-dot {
   0% {
-    box-shadow: 0 0 0 0 rgba(182, 255, 59, 0.6);
+    box-shadow: 0 0 0 0 rgba(247, 198, 21, 0.6);
   }
   70% {
-    box-shadow: 0 0 0 8px rgba(182, 255, 59, 0);
+    box-shadow: 0 0 0 8px rgba(247, 198, 21, 0);
   }
   100% {
-    box-shadow: 0 0 0 0 rgba(182, 255, 59, 0);
+    box-shadow: 0 0 0 0 rgba(247, 198, 21, 0);
+  }
+}
+
+/* A springy ease for sheets, toggles and presses. linear() is supported on iOS 17.2+ / Chrome 113+; older browsers ignore it and use the plain ease. */
+:root {
+  --spring: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --spring: linear(0, 0.2178, 0.6248, 0.9042, 1.0191, 1.0433, 1.0306, 1.0138, 1.0027, 0.9985, 0.9983, 0.9992, 1);
   }
 }
 
 @keyframes sheet-in {
   from {
-    transform: translateY(24px);
+    transform: translateY(32px) scale(0.98);
     opacity: 0;
   }
   to {
@@ -223,7 +356,7 @@ body::before {
 }
 
 .sheet-in {
-  animation: sheet-in 0.18s ease-out;
+  animation: sheet-in 0.42s var(--spring);
 }
 
 /* Smooth entrance for cards that appear or change (waiting -> next up -> on court). */
@@ -256,10 +389,10 @@ body::before {
   animation: tab-in 0.2s ease-out;
 }
 
-/* A new game starting on a court: the card slides in (paddl-in) and its edge flashes lime once. */
+/* A new game starting on a court: the card slides in (paddl-in) and its edge flashes gold once. */
 @keyframes court-flash {
   0% {
-    box-shadow: 0 0 0 2px rgba(182, 255, 59, 0.9), 0 0 36px -4px rgba(182, 255, 59, 0.7);
+    box-shadow: 0 0 0 2px rgba(247, 198, 21, 0.9), 0 0 36px -4px rgba(247, 198, 21, 0.7);
   }
   100% {
     box-shadow: var(--card-glow);
@@ -270,21 +403,21 @@ body::before {
 @keyframes speak-pulse {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgba(182, 255, 59, 0.55);
+    box-shadow: 0 0 0 0 rgba(247, 198, 21, 0.55);
   }
   50% {
-    box-shadow: 0 0 0 7px rgba(182, 255, 59, 0);
+    box-shadow: 0 0 0 7px rgba(247, 198, 21, 0);
   }
 }
 
 /* A person in the waiting line whose game has just been drawn: their chip glows once so it is noticed from across the court. */
 @keyframes called {
   0% {
-    box-shadow: 0 0 0 2px rgba(182, 255, 59, 0.95), 0 0 22px 0 rgba(182, 255, 59, 0.6);
-    background-color: rgba(182, 255, 59, 0.35);
+    box-shadow: 0 0 0 2px rgba(247, 198, 21, 0.95), 0 0 22px 0 rgba(247, 198, 21, 0.6);
+    background-color: rgba(247, 198, 21, 0.35);
   }
   100% {
-    box-shadow: 0 0 0 0 rgba(182, 255, 59, 0);
+    box-shadow: 0 0 0 0 rgba(247, 198, 21, 0);
   }
 }
 
@@ -315,6 +448,46 @@ body::before {
   [class*='transition-[width]'] {
     transition: none !important;
   }
+}
+
+/* People who ask for less transparency or more contrast get solid surfaces: no blur, no photo, nothing to read through. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root {
+    --glass: #ffffff;
+    --glass-strong: #ffffff;
+    --glass-flat: #ffffff;
+    --glass-line: rgba(15, 23, 42, 0.45);
+    --photo-veil: linear-gradient(#eef2fa, #eef2fa);
+    --photo-side: linear-gradient(transparent, transparent);
+  }
+  :root.dark {
+    --glass: #131722;
+    --glass-strong: #131722;
+    --glass-flat: #131722;
+    --glass-line: rgba(255, 255, 255, 0.5);
+    --photo-veil: linear-gradient(#0a0c12, #0a0c12);
+    --photo-side: linear-gradient(transparent, transparent);
+  }
+  body::before {
+    background-image: var(--photo-side), var(--photo-veil), none;
+    background-size: 100% 100%;
+    background-position: 0 0;
+  }
+  .glass,
+  .glass-strong,
+  .card {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* A visible keyboard focus ring everywhere (buttons had only the browser default). */
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+:root:not(.dark) :focus-visible {
+  outline-color: #8a6500;
 }
 
 /* slate-400 is also used for small text: on light surfaces it was 4.2:1 and on the dark cards 3.8:1 (below the 4.5:1 minimum).

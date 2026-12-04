@@ -131,7 +131,7 @@ function Half({
       <span
         aria-hidden
         className={`pointer-events-none absolute inset-x-0 ${side === 'top' ? 'bottom-0' : 'top-0'} bg-accent/35`}
-        style={{ height: `${progress * 100}%`, boxShadow: progress > 0 ? 'inset 0 0 0 3px rgba(182,255,59,0.85)' : undefined, opacity: progress > 0 ? 1 : 0 }}
+        style={{ height: `${progress * 100}%`, boxShadow: progress > 0 ? 'inset 0 0 0 3px rgba(247,198,21,0.85)' : undefined, opacity: progress > 0 ? 1 : 0 }}
       />
       {/* the paddle in the corner of the half, as on the reference */}
       <span aria-hidden className={`pointer-events-none absolute ${side === 'top' ? 'top-1 left-1' : 'right-1 bottom-1'} opacity-70`}><PaddleBall size={16} glow={false} /></span>

@@ -1,10 +1,17 @@
 const CACHE = 'paddl-__BUILD__'
+// The built files (filled in by the build; empty when running from source).
+const PRECACHE = '__PRECACHE__'
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
     caches
       .open(CACHE)
-      .then((c) => c.addAll(['./', './manifest.webmanifest', './icon-192.png']))
+      .then((c) =>
+        c.addAll(['./', './manifest.webmanifest', './icon-192.png']).then(() =>
+          // best effort: a file that fails to download must never stop the app from installing
+          Promise.allSettled([].concat(PRECACHE).filter((u) => u.startsWith('./')).map((u) => c.add(u))),
+        ),
+      )
       // First visit: nothing is running yet, so there is nothing to interrupt, so start working straight away
       // (this is what makes the app available offline). An update waits for the host instead (see 'message').
       .then(() => (self.registration.active ? undefined : self.skipWaiting())),

@@ -17,7 +17,7 @@ export function PaddleBall({ size = 64, glow = true }: { size?: number; glow?: b
       viewBox="0 0 64 64"
       role="img"
       aria-label="Pickleball paddle and ball"
-      className={glow ? 'drop-shadow-[0_0_14px_rgba(182,255,59,0.5)]' : undefined}
+      className={glow ? 'drop-shadow-[0_0_14px_rgba(247,198,21,0.5)]' : undefined}
     >
       <defs>
         <linearGradient id="pd-face" x1="0" y1="0" x2="1" y2="1">
@@ -25,9 +25,9 @@ export function PaddleBall({ size = 64, glow = true }: { size?: number; glow?: b
           <stop offset="1" stopColor="#0b7a96" />
         </linearGradient>
         <radialGradient id="pd-ball" cx="36%" cy="30%" r="80%">
-          <stop offset="0" stopColor="#f3ffc8" />
-          <stop offset="0.5" stopColor="#b6ff3b" />
-          <stop offset="1" stopColor="#6fb800" />
+          <stop offset="0" stopColor="#fff3b0" />
+          <stop offset="0.5" stopColor="#f7c615" />
+          <stop offset="1" stopColor="#b88a00" />
         </radialGradient>
       </defs>
       {/* paddle, tilted */}
@@ -38,18 +38,18 @@ export function PaddleBall({ size = 64, glow = true }: { size?: number; glow?: b
         <path d="M22 9 q4 -2 8 0" fill="none" stroke="#ffffff" strokeOpacity="0.45" strokeWidth="1.6" strokeLinecap="round" />
         <rect x="23" y="33" width="6" height="6" fill="#0a2e3a" />
         <rect x="22" y="38" width="8" height="17" rx="3" fill="#13202e" />
-        <rect x="22" y="38" width="8" height="17" rx="3" fill="none" stroke="#b6ff3b" strokeOpacity="0.55" strokeWidth="1" />
-        <g stroke="#b6ff3b" strokeOpacity="0.5" strokeWidth="1">
+        <rect x="22" y="38" width="8" height="17" rx="3" fill="none" stroke="#f7c615" strokeOpacity="0.55" strokeWidth="1" />
+        <g stroke="#f7c615" strokeOpacity="0.5" strokeWidth="1">
           <line x1="22.5" y1="43" x2="29.5" y2="43" />
           <line x1="22.5" y1="47" x2="29.5" y2="47" />
           <line x1="22.5" y1="51" x2="29.5" y2="51" />
         </g>
-        <rect x="21" y="54" width="10" height="3.5" rx="1.6" fill="#b6ff3b" />
+        <rect x="21" y="54" width="10" height="3.5" rx="1.6" fill="#f7c615" />
       </g>
       {/* ball */}
       <circle cx="48" cy="46" r="11.5" fill="url(#pd-ball)" />
-      <circle cx="48" cy="46" r="11.5" fill="none" stroke="#0b1400" strokeOpacity="0.35" strokeWidth="1" />
-      <g fill="#0b1400" fillOpacity="0.72">
+      <circle cx="48" cy="46" r="11.5" fill="none" stroke="#1a1300" strokeOpacity="0.35" strokeWidth="1" />
+      <g fill="#1a1300" fillOpacity="0.72">
         <circle cx="43.8" cy="41.5" r="1.6" />
         <circle cx="50.2" cy="41" r="1.6" />
         <circle cx="47" cy="46" r="1.6" />
@@ -117,9 +117,9 @@ export function CourtLines({ className = '' }: { className?: string }) {
 function Ball({ x, y, r = 14 }: { x: number; y: number; r?: number }) {
   return (
     <g>
-      <circle cx={x} cy={y} r={r} fill="#b6ff3b" />
-      <circle cx={x - r * 0.3} cy={y - r * 0.3} r={r * 0.55} fill="#f3ffc8" fillOpacity="0.5" />
-      <g fill="#0b1400" fillOpacity="0.7">
+      <circle cx={x} cy={y} r={r} fill="#f7c615" />
+      <circle cx={x - r * 0.3} cy={y - r * 0.3} r={r * 0.55} fill="#fff3b0" fillOpacity="0.5" />
+      <g fill="#1a1300" fillOpacity="0.7">
         <circle cx={x - r * 0.35} cy={y - r * 0.05} r={r * 0.14} />
         <circle cx={x + r * 0.3} cy={y - r * 0.3} r={r * 0.14} />
         <circle cx={x + r * 0.05} cy={y + r * 0.4} r={r * 0.14} />
@@ -147,10 +147,10 @@ export function Illustration({ scene, className = '' }: { scene: Scene; classNam
       )}
       {scene === 'games' && (
         <>
-          <g fill="none" stroke="#b6ff3b" strokeWidth="2.5" strokeLinecap="round">
+          <g fill="none" stroke="#f7c615" strokeWidth="2.5" strokeLinecap="round">
             <path d="M92 70 l8 8 l16 -18" />
           </g>
-          <circle cx="104" cy="70" r="26" fill="none" stroke="#b6ff3b" strokeOpacity="0.45" strokeWidth="1.5" />
+          <circle cx="104" cy="70" r="26" fill="none" stroke="#f7c615" strokeOpacity="0.45" strokeWidth="1.5" />
           <Ball x={170} y={58} r={11} />
         </>
       )}
@@ -160,7 +160,7 @@ export function Illustration({ scene, className = '' }: { scene: Scene; classNam
             <circle cx="92" cy="62" r="10" />
             <path d="M74 98 a18 18 0 0 1 36 0 z" />
           </g>
-          <g fill="#b6ff3b" fillOpacity="0.9">
+          <g fill="#f7c615" fillOpacity="0.9">
             <circle cx="150" cy="62" r="10" />
             <path d="M132 98 a18 18 0 0 1 36 0 z" />
           </g>
@@ -171,7 +171,7 @@ export function Illustration({ scene, className = '' }: { scene: Scene; classNam
       )}
       {scene === 'free' && (
         <>
-          <g fill="#b6ff3b" fillOpacity="0.9">
+          <g fill="#f7c615" fillOpacity="0.9">
             {[70, 100, 130, 160].map((x) => <circle key={x} cx={x} cy={84} r="8" />)}
           </g>
           <Ball x={120} y={32} r={12} />
@@ -194,7 +194,7 @@ export function Vs({ big = false, className = '' }: { big?: boolean; className?:
   return (
     <span
       aria-label="versus"
-      className={`inline-grid shrink-0 place-items-center rounded-full bg-slate-900 font-black tracking-wider text-accent shadow-[0_0_0_2px_rgba(182,255,59,0.55),0_4px_14px_-4px_rgba(0,0,0,0.5)] ${big ? 'h-12 min-w-12 px-3 text-xl' : 'h-8 min-w-8 px-2 text-sm'} ${className}`}
+      className={`inline-grid shrink-0 place-items-center rounded-full bg-slate-900 font-black tracking-wider text-accent shadow-[0_0_0_2px_rgba(247,198,21,0.55),0_4px_14px_-4px_rgba(0,0,0,0.5)] ${big ? 'h-12 min-w-12 px-3 text-xl' : 'h-8 min-w-8 px-2 text-sm'} ${className}`}
     >
       VS
     </span>

@@ -38,7 +38,7 @@ export function Podium({ rows }: { rows: PlayerStat[] }) {
   return (
     <section className="card relative mt-5 overflow-hidden px-3 pt-6 pb-0 text-center" aria-label="Podium">
       <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-accent/10 to-transparent" />
-      <div className="relative grid items-end gap-2 border-b-2 border-accent/60 shadow-[0_8px_24px_-12px_rgba(182,255,59,0.7)]" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+      <div className="relative grid items-end gap-2 border-b-2 border-accent/60 shadow-[0_8px_24px_-12px_rgba(247,198,21,0.7)]" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
         {order.map(({ row: p, place }) => {
           const first = place === 1
           return (
@@ -50,7 +50,7 @@ export function Podium({ rows }: { rows: PlayerStat[] }) {
               <div
                 className={`flex w-full items-start justify-center rounded-t-2xl border border-b-0 pt-2 text-2xl font-black ${heightOf(place)} ${
                   first
-                    ? 'border-accent/50 bg-gradient-to-b from-accent/30 to-accent/5 text-brand shadow-[0_0_30px_-8px_rgba(182,255,59,0.7)]'
+                    ? 'border-accent/50 bg-gradient-to-b from-accent/30 to-accent/5 text-brand shadow-[0_0_30px_-8px_rgba(247,198,21,0.7)]'
                     : 'border-slate-200 bg-slate-900/5 text-slate-500 dark:border-white/10 dark:bg-white/5 dark:text-slate-300'
                 }`}
               >
@@ -190,7 +190,7 @@ export function ParticipationSection({ s }: { s: Session }) {
               </span>
             </div>
             <div className="h-2.5 overflow-hidden rounded-full bg-slate-200 dark:bg-white/10">
-              <div className="h-full rounded-full bg-gradient-to-r from-green-700 to-accent shadow-[0_0_12px_rgba(182,255,59,0.6)] dark:from-accent/70" style={{ width: `${(r.played / max) * 100}%` }} />
+              <div className="h-full rounded-full bg-gradient-to-r from-green-700 to-accent shadow-[0_0_12px_rgba(247,198,21,0.6)] dark:from-accent/70" style={{ width: `${(r.played / max) * 100}%` }} />
             </div>
           </li>
         ))}
