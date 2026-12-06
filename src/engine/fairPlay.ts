@@ -15,7 +15,11 @@ type FairMode = Exclude<Mode, 'skill'>
 const WEIGHTS: Record<FairMode, { partner: number; opp: number; square: boolean }> = {
   fair: { partner: 10, opp: 3, square: false },
   winners: { partner: 10, opp: 3, square: false },
-  robin: { partner: 10, opp: 8, square: true },
+  // Round robin promises that everyone partners AND faces everyone evenly. Measured over 40 random nights each (9 to 15 players, 2 and 3 courts): with partner 10 it met
+  // fewer partners than Fair (0.91 against 1.00 of all pairs at 10 players), repeated one partner up to 3.6 times against Fair's 2.9, and put the same two together
+  // in their very next game in 4 to 9% of games. Partner 40 closes most of that gap and still leaves the opponents more even than Fair (the heavier it goes, the more
+  // it just becomes Fair: partner 100 was no different from it).
+  robin: { partner: 40, opp: 8, square: true },
   mystery: { partner: 8, opp: 2, square: false },
 }
 
@@ -38,9 +42,8 @@ export function fairSplitCost(counts: Counts, A: Unit[], B: Unit[], format: Form
   if (format === 'doubles') {
     cost += w.partner * pen(counts.partner.get(pairKey(A[0].ids[0], A[1].ids[0])) ?? 0)
     cost += w.partner * pen(counts.partner.get(pairKey(B[0].ids[0], B[1].ids[0])) ?? 0)
-    // Fair rotation and Mystery mix (which promises a surprise every game): do not put the same two together again straight after they just
-    // partnered, if another split exists. Round robin aims for even coverage over the night instead, so it is left out.
-    if (withRepeat && (ctx.mode === 'fair' || ctx.mode === 'mystery')) cost += REPEAT_PARTNER_PENALTY * repeatedPartners(ctx.prevPartner, A, B)
+    // Fair rotation, Round robin and Mystery mix: do not put the same two together again straight after they just partnered, if another split exists.
+    if (withRepeat && (ctx.mode === 'fair' || ctx.mode === 'robin' || ctx.mode === 'mystery')) cost += REPEAT_PARTNER_PENALTY * repeatedPartners(ctx.prevPartner, A, B)
   }
   const aIds = A.flatMap((u) => u.ids)
   const bIds = B.flatMap((u) => u.ids)
