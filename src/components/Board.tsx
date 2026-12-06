@@ -8,7 +8,7 @@ import { boardStats, etaText, groupWaitMs, longestWait, queueEta, rivalryFor, st
 import { nameOf } from '../engine/stats'
 import { setSound, useSound } from '../lib/cues'
 import { buzz } from '../lib/haptics'
-import { UNLOCK_HOLD_MS, elapsed, fmtTime, gameIsArmed, join, plural, useNow } from '../lib/util'
+import { UNLOCK_HOLD_MS, elapsed, fmtTime, gameIsArmed, join, plural, sendIsArmed, useNow } from '../lib/util'
 import { useHold } from '../lib/useHold'
 import { useAutoScroll } from '../lib/autoScroll'
 import { changeCount, undo, undoIfUnchanged, updateActive, useData } from '../store'
@@ -140,6 +140,10 @@ export default function Board({ s, onClose }: { s: Session; onClose: () => void 
   /** Unlock takes a deliberate press and hold (about a second), so a stray touch cannot undo the lock. */
   const { progress: hold, start: startHold, stop: cancelHold } = useHold(UNLOCK_HOLD_MS, () => { setLocked(false); setDisplay(false) })
   useEffect(() => () => { if (nudgeTimer.current) clearTimeout(nudgeTimer.current) }, [])
+  // The toast offers "Undo" for one result, so it must go as soon as anything else happens (a Send, another result): an Undo that can no longer work is worse than none.
+  useEffect(() => {
+    if (toast && changeCount() !== toast.at) setToast(null)
+  }, [s, toast])
 
   function doUndo() {
     if (undo()) buzz('undo')
@@ -155,6 +159,8 @@ export default function Board({ s, onClose }: { s: Session; onClose: () => void 
   /** Manual start: send the next players to one empty court. A plain tap: starting a game is harmless and can be undone, unlike recording a result. */
   function send(courtId: string) {
     if (locked) { nudgeLocked(); return }
+    // a held press on the winning team ends under the Send button of the emptied court: ignore a Send that arrives right after the court was emptied
+    if (!sendIsArmed(s.courts.find((x) => x.id === courtId)?.emptiedAt)) return
     if (updateActive((x) => startCourtById(x, courtId))) buzz('win')
   }
 

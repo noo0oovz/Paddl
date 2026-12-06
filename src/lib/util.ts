@@ -34,7 +34,9 @@ export function fmtTime(t: number): string {
 
 export function elapsed(since: number, now: number): string {
   const m = Math.max(0, Math.floor((now - since) / 60000))
-  return m < 1 ? 'just started' : `${m} min`
+  if (m < 1) return 'just started'
+  // the same wording as every other duration in the app: "1445 min" for a game left running overnight read as a typo
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`
 }
 
 export const join = (names: string[]) => names.join(' & ')
@@ -90,6 +92,17 @@ export function useWakeLock(active: boolean) {
 export const TAP_ARM_MS = 800
 /** The automated browser tests record results within milliseconds of a game starting on purpose; they switch the guard off. */
 const armingOff = () => { try { return localStorage.getItem('paddl:test-no-arming') === '1' } catch { return false } }
+/**
+ * Manual start: a Send tap on a court that was emptied less than this long ago is ignored. Recording a result shrinks the court card to its empty state and puts the Send
+ * button under the finger, so the second tap of a double tap on a "won" button used to send the same four straight back on (the very repeat manual start exists to prevent).
+ * `emptiedAt` is missing on a court that has been empty a long time or was never played, which counts as armed.
+ */
+export const sendIsArmed = (emptiedAt: number | undefined, now = Date.now()) => {
+  if (armingOff()) return true
+  if (emptiedAt === undefined) return true
+  const age = now - emptiedAt
+  return age >= TAP_ARM_MS || age < -TAP_ARM_MS
+}
 export const gameIsArmed = (startedAt: number, now = Date.now()) => {
   if (armingOff()) return true
   const age = now - startedAt

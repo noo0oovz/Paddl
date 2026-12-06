@@ -5,7 +5,7 @@ import { PaddleBall } from './art'
 import { placeLabels } from './Standings'
 import { nameOf, ordinal, playerStandings, podiumOf, standings, summarize, tieNote, tieReasons, type PlayerStat } from '../engine/stats'
 import { join, winnerFirstScore } from '../lib/util'
-import { isScoredSession } from '../engine/ranking'
+import { distinctGames, isScoredSession } from '../engine/ranking'
 import { awardsByName, highlightsNotInAwards } from '../engine/insights'
 
 /** Time on court as minutes ("38 min", "1 h 5 min"); under a minute shows "<1 min", no data shows a dash. */
@@ -209,7 +209,7 @@ export function ParticipationSection({ s }: { s: Session }) {
 }
 
 export function HistorySection({ s }: { s: Session }) {
-  const list = [...s.matches].sort((a, b) => a.seq - b.seq)
+  const list = distinctGames(s.matches).sort((a, b) => a.seq - b.seq) // one row per game, like the table and the CSV (a backup can hold a game twice)
   return (
     <Section emoji="🕘" title="Match history" hint={`${list.length} ${list.length === 1 ? 'game' : 'games'} in order`} defaultOpen={list.length <= 12}>
       {list.length === 0 ? (

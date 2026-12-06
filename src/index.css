@@ -160,6 +160,12 @@ body,
   height: 100%;
 }
 
+/* The bottom bars (the tab bar on a phone, the Start button in Setup) are fixed on top of the page. When the keyboard moves focus to a control near the bottom the browser scrolls
+   it only just into view, which is UNDER the bar: leave room for the bar so the focused control is never hidden (WCAG 2.4.11 Focus Not Obscured). */
+html {
+  scroll-padding-bottom: 7.5rem;
+}
+
 body {
   @apply text-slate-900 antialiased dark:text-slate-100;
   background-color: var(--bg);
@@ -546,3 +552,36 @@ textarea::placeholder { color: color-mix(in srgb, currentColor 66%, transparent)
 :root:not(.dark) .text-red-600,
 :root:not(.dark) .hover\:text-red-600:hover { color: #b3182b; }
 .dark .text-red-600 { color: #ff6b7a; }
+
+/* Windows High Contrast / forced colours: the browser replaces every colour with a few system ones, so a state that is only a fill colour (the gold of a selected button, the track
+   of an "on" switch) disappears and "on" looks the same as "off". Give each state a shape the system colours keep: a thick Highlight border on a selected or "on" control, and a
+   switch whose knob and track have borders, so the two positions are different. */
+@media (forced-colors: active) {
+  [aria-pressed='true'],
+  [role='radio'][aria-checked='true'] {
+    border: 3px solid Highlight !important;
+    outline: 2px solid Highlight;
+    outline-offset: -5px;
+  }
+  [role='switch'] > span[class*='rounded-full'] {
+    border: 2px solid ButtonText;
+    forced-color-adjust: none;
+    background: Canvas;
+  }
+  [role='switch'][aria-checked='true'] > span[class*='rounded-full'] {
+    background: Highlight;
+    border-color: Highlight;
+  }
+  [role='switch'] > span[class*='rounded-full'] > span {
+    forced-color-adjust: none;
+    background: ButtonText;
+    border: 2px solid Canvas;
+  }
+  [role='switch'][aria-checked='true'] > span[class*='rounded-full'] > span {
+    background: HighlightText;
+    border-color: Highlight;
+  }
+  nav button[aria-current='page'] {
+    border: 3px solid Highlight;
+  }
+}

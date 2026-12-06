@@ -3,6 +3,7 @@ import { Ban, Check, ChevronRight, Trash2, Trophy } from 'lucide-react'
 import type { Match, Session } from '../engine/types'
 import { deleteMatch, editMatch, type Result } from '../engine/session'
 import { nameOf } from '../engine/stats'
+import { distinctGames } from '../engine/ranking'
 import { validateScore } from '../engine/validate'
 import { updateActive } from '../store'
 import { fmtTime, join } from '../lib/util'
@@ -12,7 +13,7 @@ import { ScreenTitle } from './TeamPanel'
 export default function History({ s, readOnly }: { s: Session; readOnly?: boolean }) {
   const [openId, setOpenId] = useState<string | null>(null)
   const [note, setNote] = useState<string | null>(null)
-  const list = [...s.matches].sort((x, y) => y.seq - x.seq)
+  const list = distinctGames(s.matches).sort((x, y) => y.seq - x.seq)
   const open = s.matches.find((m) => m.id === openId) ?? null
 
   // one timer: an older message's timer used to clear a newer message early (the second edit's note vanished half a second after it appeared)

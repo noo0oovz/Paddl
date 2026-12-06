@@ -8,6 +8,7 @@ export default function MoreMenu({ onHelp, onHome, onData, onInstall }: { onHelp
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
   /**
    * How far to slide the panel right so it stays on screen: on a narrow phone the button is not at the screen's edge, so a panel right-aligned to it ran off
    * the left. It moves by its `right` offset, not by a transform: the entrance animation owns `transform` and would hide the shift for its first 0.28 s.
@@ -32,7 +33,8 @@ export default function MoreMenu({ onHelp, onHome, onData, onInstall }: { onHelp
   useEffect(() => {
     if (!open) return
     const away = (e: MouseEvent | TouchEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false) }
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    // Escape closes the menu and hands focus back to the button that opened it: it used to drop to the page, and a keyboard user had to start from the top again
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); trigger.current?.focus() } }
     document.addEventListener('mousedown', away)
     document.addEventListener('touchstart', away)
     window.addEventListener('keydown', esc)
@@ -45,7 +47,7 @@ export default function MoreMenu({ onHelp, onHome, onData, onInstall }: { onHelp
 
   return (
     <div ref={ref} className="relative">
-      <button className="btn-soft hit !min-h-9 !px-2.5" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-label="More options" title="More"><MoreHorizontal size={18} /></button>
+      <button ref={trigger} className="btn-soft hit !min-h-9 !px-2.5" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-label="More options" title="More"><MoreHorizontal size={18} /></button>
       {open && (
         <div ref={panel} style={shift ? { right: `${-shift}px` } : undefined} className="paddl-in absolute right-0 z-30 mt-2 w-64 max-w-[calc(100vw-1rem)] glass-strong space-y-2 rounded-2xl p-3 shadow-2xl">
           <div className="label !mb-1">Theme</div>

@@ -82,6 +82,8 @@ export function sessionProblem(s: unknown): string | null {
   }
   for (const t of s.teams as unknown[]) {
     if (!isObj(t) || !isStr(t.id) || !ids(t.playerIds) || (t.playerIds as string[]).length !== 2) return 'a team is malformed'
+    // Both partners must be players of this session: renaming a player rebuilds the team's name from them, and a missing one made it throw "Cannot read properties of undefined".
+    if (!(t.playerIds as string[]).every((id) => known.has(id))) return 'a team names an unknown player'
   }
   return null
 }

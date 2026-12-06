@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { CircleDot, Flag, HardDriveDownload, HelpCircle, Smartphone, History as HistoryIcon, Home as HomeIcon, Plus, Trophy } from 'lucide-react'
 import { endSession } from './engine/session'
 import { MODE_INFO, type Session } from './engine/types'
@@ -36,6 +36,13 @@ export default function App() {
   const [tour, setTour] = useState(() => !tourSeen())
   const [tab, setTab] = useState<Tab>('live')
   const active = sessions.find((s) => s.id === activeId) ?? null
+  // A session that has just been started or opened always shows its courts: the tab picked in the PREVIOUS session (History, Standings) used to carry over, so a new
+  // session could open on "No games yet" with no courts in sight.
+  const activeKey = active?.id ?? null
+  const lastKey = useRef(activeKey)
+  useEffect(() => {
+    if (lastKey.current !== activeKey) { lastKey.current = activeKey; setTab('live') }
+  }, [activeKey])
 
   useWakeLock(!!active && !active.endedAt)
 
@@ -88,7 +95,7 @@ function Shell({ s, tab, setTab, onHelp, onData, onInstall }: { s: Session; tab:
           <div className="text-xs text-slate-400">{MODE_INFO[s.config.mode].label}</div>
         </button>
         {tabs.map((t) => (
-          <button key={t.id} onClick={() => setTab(t.id)} className={`flex min-h-11 items-center gap-3 rounded-2xl px-3 text-sm font-semibold ${tab === t.id ? 'bg-accent text-accent-ink shadow-[0_6px_20px_-8px_rgba(247,198,21,0.7)]' : 'text-slate-600 hover:bg-slate-900/5 dark:text-slate-300 dark:hover:bg-white/10'}`}>
+          <button key={t.id} onClick={() => setTab(t.id)} aria-current={tab === t.id ? 'page' : undefined} className={`flex min-h-11 items-center gap-3 rounded-2xl px-3 text-sm font-semibold ${tab === t.id ? 'bg-accent text-accent-ink shadow-[0_6px_20px_-8px_rgba(247,198,21,0.7)]' : 'text-slate-600 hover:bg-slate-900/5 dark:text-slate-300 dark:hover:bg-white/10'}`}>
             <t.icon size={18} /> {t.label}
           </button>
         ))}
@@ -127,10 +134,10 @@ function Shell({ s, tab, setTab, onHelp, onData, onInstall }: { s: Session; tab:
           </div>
         </main>
 
-        <nav className="glass-strong fixed inset-x-4 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 grid grid-cols-3 gap-1 !rounded-full p-1.5 md:hidden">
+        <nav className="glass-strong fixed inset-x-4 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 grid grid-cols-[repeat(3,minmax(0,1fr))] gap-1 !rounded-full p-1.5 md:hidden">
           {tabs.map((t) => (
-            <button key={t.id} onClick={() => setTab(t.id)} className={`flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-full text-[10.5px] font-medium ${tab === t.id ? 'border border-[var(--glass-line)] bg-white/10 text-brand shadow-[inset_0_1px_0_var(--glass-hi)]' : 'text-slate-500 dark:text-slate-400'}`}>
-              <t.icon size={22} /> {t.label}
+            <button key={t.id} onClick={() => setTab(t.id)} aria-current={tab === t.id ? 'page' : undefined} className={`flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-full px-1 text-[10.5px] font-medium ${tab === t.id ? 'border border-[var(--glass-line)] bg-white/10 text-brand shadow-[inset_0_1px_0_var(--glass-hi)]' : 'text-slate-500 dark:text-slate-400'}`}>
+              <t.icon size={22} /> <span className="max-w-full truncate">{t.label}</span>
             </button>
           ))}
         </nav>

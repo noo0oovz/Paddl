@@ -3,7 +3,7 @@ import { ArrowLeft, ChevronDown, Download, FileSpreadsheet, Share2, Sparkles, Tr
 import type { Session } from '../engine/types'
 import { nameOf, ordinal, podiumOf, standings, summarize, tieNote, tieReasons } from '../engine/stats'
 import { awards, highlightsNotInAwards, awardsByName, type Award } from '../engine/insights'
-import { isScoredSession } from '../engine/ranking'
+import { distinctGames, isScoredSession } from '../engine/ranking'
 import { download, fileName, canShareFile, renderPng, shareImage } from '../lib/exportImage'
 import { fmtDate, fmtDuration, fmtTime, join, plural, winnerFirstScore } from '../lib/util'
 import { reopenSession } from '../engine/session'
@@ -34,7 +34,7 @@ function Frame({ s, title, children }: { s: Session; title: string; children: Re
     <>
       <div style={{ background: HEADER_BG, color: '#fff', padding: '26px 32px', borderBottom: `3px solid ${C.lime}` }}>
         <div style={{ fontSize: 13, fontWeight: 800, letterSpacing: 2.5, color: C.lime }}>PADDL · {title}</div>
-        <div style={{ fontSize: 34, fontWeight: 800, marginTop: 6, lineHeight: 1.15 }}>{s.name}</div>
+        <div style={{ fontSize: 34, fontWeight: 800, marginTop: 6, lineHeight: 1.15, overflowWrap: 'anywhere' }}>{s.name}</div>
         <div style={{ fontSize: 14, marginTop: 6, opacity: 0.9 }}>
           {fmtDate(s.createdAt)} · {plural(s.players.length, 'player')} · {plural(sum.matches, 'game')} · {fmtDuration(sum.durationMs)}
         </div>
@@ -67,7 +67,7 @@ export const RecapCard = forwardRef<HTMLDivElement, { s: Session }>(function Rec
     <div ref={ref} style={{ width: 720, whiteSpace: 'normal', background: '#ffffff', color: C.ink, fontFamily: 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif' }}>
       <div style={{ background: HEADER_BG, color: '#fff', padding: '28px 32px 24px', borderBottom: `3px solid ${C.lime}` }}>
         <div style={{ fontSize: 13, fontWeight: 800, letterSpacing: 2.5, color: C.lime }}>PADDL · SESSION RECAP</div>
-        <div style={{ fontSize: 36, fontWeight: 800, marginTop: 6, lineHeight: 1.15 }}>{s.name}</div>
+        <div style={{ fontSize: 36, fontWeight: 800, marginTop: 6, lineHeight: 1.15, overflowWrap: 'anywhere' }}>{s.name}</div>
         <div style={{ fontSize: 14, marginTop: 6, opacity: 0.9 }}>{fmtDate(s.createdAt)}</div>
       </div>
 
@@ -130,7 +130,7 @@ export const ShareCard = forwardRef<HTMLDivElement, { s: Session; part: Part }>(
   const badges = awardsByName(s)
   const sum = summarize(s)
   const maxPlayed = Math.max(1, ...rows.map((r) => r.played))
-  const history = [...s.matches].sort((a, b) => a.seq - b.seq)
+  const history = distinctGames(s.matches).sort((a, b) => a.seq - b.seq)
   const info = PARTS.find((p) => p.id === part)!
   return (
     // whiteSpace: the cards sit inside an sr-only box while the preview is closed, and sr-only sets nowrap, which is inherited: without this the
@@ -220,11 +220,11 @@ export const ShareCard = forwardRef<HTMLDivElement, { s: Session; part: Part }>(
             {history.map((m) => (
               <div key={m.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderTop: `1px solid ${C.line}`, fontSize: 14 }}>
                 <div style={{ width: 30, color: C.mute, fontWeight: 700 }}>#{m.seq}</div>
-                <div style={{ flex: 1, textAlign: 'right', fontWeight: m.winner === 'a' ? 800 : 500, color: m.winner === 'b' ? C.mute : C.ink }}>{join(m.a.map((id) => nameOf(s, id)))}</div>
+                <div style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere', textAlign: 'right', fontWeight: m.winner === 'a' ? 800 : 500, color: m.winner === 'b' ? C.mute : C.ink }}>{join(m.a.map((id) => nameOf(s, id)))}</div>
                 <div style={{ minWidth: 70, textAlign: 'center', fontWeight: 800, background: C.soft, borderRadius: 8, padding: '3px 6px' }}>
                   {m.scoreA !== null ? `${m.scoreA} – ${m.scoreB}` : m.winner ? (m.winner === 'a' ? '✓ – ' : ' – ✓') : 'N/C'}
                 </div>
-                <div style={{ flex: 1, textAlign: 'left', fontWeight: m.winner === 'b' ? 800 : 500, color: m.winner === 'a' ? C.mute : C.ink }}>{join(m.b.map((id) => nameOf(s, id)))}</div>
+                <div style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere', textAlign: 'left', fontWeight: m.winner === 'b' ? 800 : 500, color: m.winner === 'a' ? C.mute : C.ink }}>{join(m.b.map((id) => nameOf(s, id)))}</div>
               </div>
             ))}
           </>

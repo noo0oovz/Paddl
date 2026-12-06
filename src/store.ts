@@ -171,6 +171,11 @@ function commit(next: Partial<Omit<Data, 'undo' | 'saved'>>) {
   subs.forEach((f) => f())
 }
 
+/** How many Undo steps the Undo button is currently offering (the same number the screens read through useData). */
+export function undoDepth(): number {
+  return data.undo
+}
+
 export function useData(): Data {
   return useSyncExternalStore(
     (f) => {
@@ -228,6 +233,11 @@ export const changeCount = () => changes
 
 /** Apply a change to the open session, remembering the previous state for undo. */
 /** Returns true when something actually changed (an ignored request leaves the session, Undo and storage alone). */
+/** The open session as it is RIGHT NOW (a component's props are from its last render, so they do not yet show a change made a moment ago). */
+export function latestSession(): Session | null {
+  return data.sessions.find((s) => s.id === data.activeId) ?? null
+}
+
 export function updateActive(fn: (s: Session) => Session): boolean {
   const cur = data.sessions.find((s) => s.id === data.activeId)
   if (!cur) return false
@@ -251,11 +261,29 @@ export function updateActive(fn: (s: Session) => Session): boolean {
 
 /** Step back one change. Returns whether anything was undone (false when there was nothing to undo). */
 export function undo(): boolean {
-  const prev = undoStore.stack.pop()
-  if (!prev) return false
-  const restored = JSON.parse(prev) as Session
+  // Each saved step is read back from the device and checked like any saved night: a step that is garbage, or is not a whole session, is thrown away (and the next older one is
+  // tried) instead of throwing, or worse, replacing the live night with a broken object.
+  let restored: Session | null = null
+  while (undoStore.stack.length && !restored) {
+    const prev = undoStore.stack.pop()!
+    try {
+      const x = JSON.parse(prev) as Session
+      if (sessionProblem(x) === null && data.sessions.some((s) => s.id === x.id)) restored = x
+    } catch {
+      /* a damaged step: skip it */
+    }
+  }
+  if (!restored) {
+    // every stored step was damaged and has been thrown away: the Undo button must stop offering them
+    undoStore.stack.length = 0
+    data = { ...data, undo: 0 }
+    subs.forEach((f) => f())
+    persist()
+    return false
+  }
+  const back = restored
   changes++
-  commit({ sessions: data.sessions.map((s) => (s.id === restored.id ? restored : s)) })
+  commit({ sessions: data.sessions.map((s) => (s.id === back.id ? back : s)) })
   return true
 }
 
@@ -337,7 +365,11 @@ function markRestoreDone() {
   try {
     const raw = localStorage.getItem(SAFETY_KEY)
     if (raw) localStorage.setItem(SAFETY_KEY, JSON.stringify({ ...JSON.parse(raw), restoredAtChange: changes }))
-  } catch { /* the copy simply stays as it was */ }
+  } catch {
+    // Without the marker the copy cannot tell it has gone stale, so it would be offered for ever and "Undo the last restore" would delete every game played after the
+    // restore. A copy that cannot be trusted is removed: no undo is safer than a wrong one.
+    try { localStorage.removeItem(SAFETY_KEY) } catch { /* nothing more to do */ }
+  }
 }
 
 /** Undo the last restore using the safety copy. */

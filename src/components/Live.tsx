@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { ArrowDownToLine, Megaphone, Send, Settings2, Trash2, ArrowUpToLine, Ban, Clock, Crown, LogIn, LogOut, Moon, Monitor, Plus, Repeat2, Shuffle, Trophy, Undo2, UserPlus, Users, Volume2, VolumeX } from 'lucide-react'
-import { COURT_TAGS, type Court, type CourtTag, type Session } from '../engine/types'
+import { COURT_TAGS, tagHint, type Court, type CourtTag, type Session } from '../engine/types'
 import { previewQueue, waitingUnits, unitsNeeded } from '../engine/queue'
 import { countMatches, playedOf, nameOf } from '../engine/stats'
 import { etaIn, etaText, groupWaitMs, longestWait, queueEta, rivalryFor, streakCall, streakHolders, waitText } from '../engine/insights'
@@ -13,9 +13,9 @@ import {
   setStatus, substitute, swapOutOfNext, toggleCourtTag, nameTaken, nameKey, norm, isKing, courtsReadyToStart, startAllEmptyCourts, startCourtById, type Result,
 } from '../engine/session'
 import { validateScore } from '../engine/validate'
-import { changeCount, undoIfUnchanged, updateActive } from '../store'
+import { changeCount, latestSession, undoIfUnchanged, updateActive } from '../store'
 import { buzz } from '../lib/haptics'
-import { cut, elapsed, gameIsArmed, isEnter, join, plural, useNow } from '../lib/util'
+import { cut, elapsed, gameIsArmed, isEnter, join, plural, sendIsArmed, useNow } from '../lib/util'
 import { Empty, Sheet } from './ui'
 import VoiceSheet from './VoiceSheet'
 import { courtCall, upNextCall } from '../lib/announce'
@@ -57,16 +57,17 @@ export default function Live({ s }: { s: Session }) {
     if (lastStarted.current !== startedKey && s.courts.some((c) => c.match && Date.now() - c.match.startedAt < 4000)) chime('match')
     lastStarted.current = startedKey
   }, [startedKey, s.courts])
-  const pinged = useRef<Set<number>>(new Set())
   useEffect(() => {
     for (const c of s.courts) {
       const st = c.match?.startedAt
-      if (st && !pinged.current.has(st) && now - st >= TIME_MARK_MIN * 60000) {
-        pinged.current.add(st)
+      // one ping per game for its whole life (the record lives outside this screen: it used to be lost whenever the Courts tab was left, so every return to it rang again)
+      const key = c.match ? `${s.id}:${c.match.gid ?? st}` : null
+      if (st && key && !pingedGames.has(key) && now - st >= TIME_MARK_MIN * 60000) {
+        pingedGames.add(key)
         chime('timer')
       }
     }
-  }, [now, s.courts])
+  }, [now, s.courts, s.id])
 
   function flash(msg: string) {
     if (noteTimer.current) clearTimeout(noteTimer.current)
@@ -124,6 +125,8 @@ export default function Live({ s }: { s: Session }) {
 
   /** Manual start: send the next players to ONE court. Focus moves to the new game's win button so a keyboard or screen-reader user lands on it. */
   function send(courtId: string) {
+    // the second tap of a double tap on a "won" button lands on this button (the court card has just shrunk): it must not send the same four straight back
+    if (!sendIsArmed(s.courts.find((x) => x.id === courtId)?.emptiedAt)) return
     if (!updateActive((x) => startCourtById(x, courtId))) { flash('Not enough players are free to start a game here yet.'); return }
     buzz('win')
     refocusCourt = courtId
@@ -321,6 +324,9 @@ function RenameSheet({ s, id, onClose }: { s: Session; id: string; onClose: () =
   )
 }
 
+/** The games that have already rung the over-time ping, kept for as long as the page is open (not per screen, which forgot them on every tab change). */
+const pingedGames = new Set<string>()
+
 /** After a result is recorded the court is redrawn as a new card, which drops the focus a keyboard or screen-reader user had. */
 let refocusCourt: string | null = null
 
@@ -382,7 +388,7 @@ function CourtCard({ s, c, now, speaking, sendNext, canSend, onSend, onAnnounce,
       {!!c.tags?.length && (
         <div className="flex flex-wrap gap-1.5 border-b border-slate-200 bg-slate-50 px-3 py-1.5 dark:border-slate-800 dark:bg-slate-800/50">
           {c.tags.map((tag) => (
-            <span key={tag} title={COURT_TAGS[tag].hint} className="rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-slate-700 shadow-sm dark:bg-slate-700 dark:text-slate-100">{COURT_TAGS[tag].emoji} {COURT_TAGS[tag].label}</span>
+            <span key={tag} title={tagHint(tag, s.config.manualStart)} className="rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-slate-700 shadow-sm dark:bg-slate-700 dark:text-slate-100">{COURT_TAGS[tag].emoji} {COURT_TAGS[tag].label}</span>
           ))}
         </div>
       )}
@@ -591,7 +597,8 @@ function AddPlayerSheet({ s, onClose }: { s: Session; onClose: () => void }) {
   const [name, setName] = useState('')
   const [name2, setName2] = useState('')
   const [level, setLevelState] = useState(3.5)
-  const [joined, setJoined] = useState<{ id: string; label: string }[]>([])
+  // `ids` are the new players' own ids, found by what was added, never by splitting the label on " & " (a name can contain one: "Tom & Jerry" is one player).
+  const [joined, setJoined] = useState<{ id: string; label: string; ids: string[] }[]>([])
   const teams = s.config.format === 'teams'
   const dupe = !!norm(name) && (nameTaken(s, name) || (teams && (nameTaken(s, name2) || nameKey(name) === nameKey(name2))))
   const ready = teams ? !!norm(name) && !!norm(name2) : !!norm(name)
@@ -605,16 +612,15 @@ function AddPlayerSheet({ s, onClose }: { s: Session; onClose: () => void }) {
     const before = new Set(s.players.map((p) => p.id))
     const changed = updateActive((x) => (teams ? addTeam(x, { name, level }, { name: name2, level }) : addPlayer(x, name, level)))
     if (!changed) return
-    setJoined((j) => [...j, { id: 'pending:' + (teams ? norm(name) + ' & ' + norm(name2) : norm(name)), label: teams ? norm(name) + ' & ' + norm(name2) : norm(name) }])
-    void before
+    const added = (latestSession()?.players ?? []).filter((p) => !before.has(p.id)).map((p) => p.id)
+    setJoined((j) => [...j, { id: 'added:' + added.join('+') + ':' + j.length, label: teams ? norm(name) + ' & ' + norm(name2) : norm(name), ids: added }])
     setName('')
     setName2('')
     first.current?.focus()
   }
 
   // Where each person who just joined is in the line right now (it changes as games finish).
-  function status(label: string): string {
-    const ids = label.split(' & ').map((n) => s.players.find((p) => nameKey(p.name) === nameKey(n))?.id).filter(Boolean) as string[]
+  function status(ids: string[]): string {
     if (!ids.length) return ''
     if (s.courts.some((c) => c.match && ids.some((id) => [...c.match!.a, ...c.match!.b].includes(id)))) return 'playing now'
     const t = etaText(eta.get(ids[0]), !!s.config.manualStart)
@@ -647,7 +653,7 @@ function AddPlayerSheet({ s, onClose }: { s: Session; onClose: () => void }) {
             {joined.map((j, i) => (
               <li key={i} className="card-flat flex min-h-11 items-center justify-between gap-2 px-3 py-2 text-sm">
                 <span className="min-w-0 truncate font-medium"><span className="text-emerald-700 dark:text-emerald-300">✓</span> {j.label}</span>
-                <span className="shrink-0 text-xs font-medium text-brand">{status(j.label)}</span>
+                <span className="shrink-0 text-xs font-medium text-brand">{status(j.ids)}</span>
               </li>
             ))}
           </ul>
@@ -908,7 +914,7 @@ function TagSheet({ s, courtId, onClose, onNote }: { s: Session; courtId: string
               <span className="text-2xl">{COURT_TAGS[tag].emoji}</span>
               <span className="min-w-0 flex-1">
                 <span className="block text-[15px] font-medium">{COURT_TAGS[tag].label}</span>
-                <span className="block text-xs text-slate-500 dark:text-slate-400">{COURT_TAGS[tag].hint}</span>
+                <span className="block text-xs text-slate-500 dark:text-slate-400">{tagHint(tag, s.config.manualStart)}</span>
               </span>
               <span aria-hidden className={`relative h-7 w-12 shrink-0 rounded-full transition ${on ? 'bg-accent shadow-[0_0_14px_rgba(247,198,21,0.55)]' : 'bg-slate-300 dark:bg-slate-700'}`}>
                 <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${on ? 'left-[22px]' : 'left-0.5'}`} />

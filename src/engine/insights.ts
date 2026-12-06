@@ -58,7 +58,10 @@ export function queueEta(s: Session, now = Date.now()): Map<string, Eta> {
     // assume at least a quarter of a game (and 2 minutes) is still left.
     .map((c) => Math.max(len * 0.25, 2 * 60_000, len - (now - c.match!.startedAt)))
     .sort((a, b) => a - b)
-  const free = s.courts.filter((c) => !c.match).length
+  // An empty court only starts a game by itself when one CAN start there. In Winners stay (and on a Challenger court) the preview is a pair of challengers, and a court with
+  // nobody holding it cannot start from challengers alone, so it is not "free": its waiting players really wait for a running game to end, and "up now" was wrong.
+  const needsHolders = (c: (typeof s.courts)[number]) => !s.config.manualStart && (s.config.mode === 'winners' || !!c.tags?.includes('challenger')) // manual start never holds a court: any empty court starts a full game
+  const free = s.courts.filter((c) => !c.match && (!needsHolders(c) || !!c.hold)).length
   const upcoming = previewQueue(s, 6)
   upcoming.forEach((m, i) => {
     // The first `free` matches start immediately; later ones wait for a running court to finish, then cycle.
@@ -425,9 +428,9 @@ export function awards(s: Session): Award[] {
   add('comeback', '🚀', 'Comeback Kid', comeback(s), (h) => `won ${h.value} more games in the second half of the night than in the first`)
   add('giant', '🗡️', 'Giant Slayer', giantSlayer(s), (h) => `${h.value} ${h.value === 1 ? 'win' : 'wins'} over the leaders from the lower half of the table`)
   add('partner', '🧩', 'Perfect Partner', perfectPartner(s), (h) => `partners won ${h.value}% more often when playing together`)
-  add('fresh', '⚡', 'Fresh Legs', freshLegs(s), (h) => `joined late and won ${h.value} of ${h.extra} games`)
+  add('fresh', '⚡', 'Fresh Legs', freshLegs(s), (h) => (h.extra === undefined ? `joined late and won ${h.value} ${h.value === 1 ? 'game' : 'games'}` : `joined late and won ${h.value} of ${h.extra} games`))
   add('never', '🌟', 'Never Out of It', neverOutOfIt(s), () => 'turned a rough stretch around and finished with a win')
-  add('steady', '🎯', 'In the Flow', steady(s), (h) => (h.value === 0 ? 'back on court every time, no sitting out between games' : `only ${h.value} games between their own games, on average`))
+  add('steady', '🎯', 'In the Flow', steady(s), (h) => (h.value === 0 ? 'back on court every time, no sitting out between games' : `only ${h.value} ${h.value === 1 ? 'game' : 'games'} between their own games, on average`))
   add('close', '😮', 'Close Calls', closeCalls(s), (h) => `was in ${h.value} games decided by 2 points or fewer`)
 
   // Everyone's Favourite repeats Social Butterfly when it names the same people: skip it then.

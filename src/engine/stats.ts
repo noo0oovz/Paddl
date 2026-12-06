@@ -177,6 +177,7 @@ export function explainTies(s: Session, rows: PlayerStat[]): TieReason[] {
   const games = finishedGames(s.matches)
   const gameNo = new Map(games.map((m) => [m.id, m.seq]))
   const nums = (g: Match[]) => g.map((m) => `game ${gameNo.get(m.id) ?? m.seq}`).join(', ')
+  const andList = (g: Match[]) => listOf(g.map((m) => `game ${gameNo.get(m.id) ?? m.seq}`))
   const places = placesOf(rows)
   const out: TieReason[] = []
   for (let i = 0; i + 1 < rows.length; i++) {
@@ -209,7 +210,7 @@ export function explainTies(s: Session, rows: PlayerStat[]): TieReason[] {
       const a = hv as number, b = lv as number
       body = pair
         ? `${A} won ${a} of the ${a + b} games they played each other (${nums(met)}).`
-        : `${among}, ${A} beat the others ${a} time${a === 1 ? '' : 's'} and ${B} ${b === 0 ? 'never' : `${b} time${b === 1 ? '' : 's'}`}${perRival}${met.length ? ` (they met in ${nums(met)})` : ''}.`
+        : `${among}, ${A} beat the others ${a} time${a === 1 ? '' : 's'} and ${B} ${b === 0 ? 'never' : `${b} time${b === 1 ? '' : 's'}`}${perRival}.${met.length ? ` They met in ${andList(met)}.` : ''}`
     } else if (sp.step === 'h2hPct') {
       const rec = (id: string) => { const x = sp.h2h?.get(id); return x && x.wins + x.losses > 0 ? `${x.wins}-${x.losses}` : null }
       body = `${among}, with the same number of head-to-head wins, ${A} lost fewer: ${A} went ${rec(hi.id)} against the others and ${B} ${rec(lo.id) ?? 'played none of them'}${perRival}.`

@@ -144,7 +144,11 @@ export function freshLegs(s: Session): Holders | null {
     played.set(p.id, mine.length)
   }
   const h = best(wins, 1)
-  return h ? { ...h, extra: played.get(h.ids[0]) } : null
+  if (!h) return null
+  // "won 4 of 7 games" is only true for a holder who played 7. Tied holders can have been here for different numbers of games, so the second number is given only when it
+  // is the same for every one of them; otherwise the sentence says just what they share (the number of wins).
+  const totals = new Set(h.ids.map((id) => played.get(id)))
+  return totals.size === 1 ? { ...h, extra: played.get(h.ids[0]) } : h
 }
 
 /** Close Calls: the most games decided by 2 points or fewer, win or lose. Only when EVERY finished game has both scores. */

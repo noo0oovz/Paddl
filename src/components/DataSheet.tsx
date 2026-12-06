@@ -15,6 +15,7 @@ export default function DataSheet({ onClose }: { onClose: () => void }) {
   const [done, setDone] = useState<RestoreReport | null>(null)
   const [saved, setSaved] = useState(false)
   const [reverted, setReverted] = useState(false)
+  const [undoFailed, setUndoFailed] = useState(false)
   const [confirmReplace, setConfirmReplace] = useState(false)
   const safety = hasSafetyCopy()
 
@@ -39,6 +40,8 @@ export default function DataSheet({ onClose }: { onClose: () => void }) {
   function restore(mode: 'merge' | 'replace') {
     if (!picked) return
     setDone(restoreBackup(picked.backup, mode))
+    setReverted(false) // a new restore has its own safety copy and its own undo: what happened to the last one no longer applies
+    setUndoFailed(false)
     setPicked(null)
     setConfirmReplace(false)
   }
@@ -110,15 +113,20 @@ export default function DataSheet({ onClose }: { onClose: () => void }) {
           )}
         </section>
 
-        {(done || safety) && !reverted && (
+        {/* Offered only when there really is a safety copy to go back to (the device can be too full to save one), and a failed undo says so instead of doing nothing. */}
+        {safety !== null && !reverted && (
           <section className="text-sm text-slate-500 dark:text-slate-400">
             <button
               className="btn-ghost w-full"
-              onClick={() => { if (undoRestore()) { setReverted(true); setDone(null) } }}
+              onClick={() => { if (undoRestore()) { setReverted(true); setDone(null); setUndoFailed(false) } else setUndoFailed(true) }}
             >
-              <RotateCcw size={16} /> Undo the last restore{safety ? ` (from ${fmtDate(safety)})` : ''}
+              <RotateCcw size={16} /> Undo the last restore ({fmtDate(safety)})
             </button>
+            {undoFailed && <p role="alert" className="mt-1 text-red-600 dark:text-red-400">Could not undo the restore. The copy of what was here before could not be read.</p>}
           </section>
+        )}
+        {done && safety === null && !reverted && (
+          <p className="text-sm text-amber-800 dark:text-amber-300" role="note">There was not enough room on this device to keep a copy of what was here before, so this restore cannot be undone.</p>
         )}
         {reverted && <p className="text-sm font-medium text-emerald-700 dark:text-emerald-300" role="status">Put back exactly as it was before the restore.</p>}
       </div>

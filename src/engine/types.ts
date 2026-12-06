@@ -8,6 +8,12 @@ export const COURT_TAGS: Record<CourtTag, { label: string; emoji: string; hint: 
   challenger: { label: 'Challenger', emoji: '👑', hint: 'Winners stay on and streaks are announced' },
   windy: { label: 'Windy / Sun side', emoji: '🌬️', hint: 'Tough conditions, swap ends often' },
 }
+/**
+ * What a court badge promises. With manual start the Challenger badge cannot keep winners on (every court is emptied after a game and the host sends the next players),
+ * so its hint must not say they stay.
+ */
+export const tagHint = (tag: CourtTag, manualStart?: boolean): string =>
+  tag === 'challenger' && manualStart ? 'Shown on the court card. With "I send each game to the court myself" nobody stays on: every court is emptied after a game' : COURT_TAGS[tag].hint
 export type Status = 'active' | 'resting' | 'left'
 
 export interface Config {
@@ -74,6 +80,8 @@ export interface Court {
   name: string
   match: Live | null
   hold: Hold | null // winners stay: holders waiting for challengers
+  /** Manual start: when the court was emptied by a result or a cancel (ms). Only so a second tap of a double tap cannot "Send" the same four straight back. */
+  emptiedAt?: number
   tags?: CourtTag[] // rule badges shown on the court card; "challenger" makes this court winners-stay
 }
 

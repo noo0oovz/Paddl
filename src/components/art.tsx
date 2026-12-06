@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
 
 /**
  * Original vector artwork. Everything uses currentColor / CSS colours so it follows the theme, and it is inline
@@ -10,6 +10,10 @@ import type { ReactNode } from 'react'
  * with a short handle and a pommel); the ball is perforated. Drawn as one tilted group so it works at any size.
  */
 export function PaddleBall({ size = 64, glow = true }: { size?: number; glow?: boolean }) {
+  // Every instance needs its own gradient ids: the Board draws one per court, and the same id on the page more than once makes url(#id) point at whichever comes first.
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '')
+  const face = `pd-face-${uid}`
+  const ball = `pd-ball-${uid}`
   return (
     <svg
       width={size}
@@ -20,11 +24,11 @@ export function PaddleBall({ size = 64, glow = true }: { size?: number; glow?: b
       className={glow ? 'drop-shadow-[0_0_14px_rgba(247,198,21,0.5)]' : undefined}
     >
       <defs>
-        <linearGradient id="pd-face" x1="0" y1="0" x2="1" y2="1">
+        <linearGradient id={face} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor="#22d3ee" />
           <stop offset="1" stopColor="#0b7a96" />
         </linearGradient>
-        <radialGradient id="pd-ball" cx="36%" cy="30%" r="80%">
+        <radialGradient id={ball} cx="36%" cy="30%" r="80%">
           <stop offset="0" stopColor="#fff3b0" />
           <stop offset="0.5" stopColor="#f7c615" />
           <stop offset="1" stopColor="#b88a00" />
@@ -32,7 +36,7 @@ export function PaddleBall({ size = 64, glow = true }: { size?: number; glow?: b
       </defs>
       {/* paddle, tilted */}
       <g transform="translate(6 3) rotate(32 26 30) scale(0.92)">
-        <rect x="14" y="3" width="24" height="31" rx="10" fill="url(#pd-face)" />
+        <rect x="14" y="3" width="24" height="31" rx="10" fill={`url(#${face})`} />
         <rect x="14" y="3" width="24" height="31" rx="10" fill="none" stroke="#0a2e3a" strokeOpacity="0.55" strokeWidth="2.2" />
         <rect x="17.5" y="6.5" width="17" height="24" rx="7" fill="none" stroke="#ffffff" strokeOpacity="0.28" strokeWidth="1" />
         <path d="M22 9 q4 -2 8 0" fill="none" stroke="#ffffff" strokeOpacity="0.45" strokeWidth="1.6" strokeLinecap="round" />
@@ -47,7 +51,7 @@ export function PaddleBall({ size = 64, glow = true }: { size?: number; glow?: b
         <rect x="21" y="54" width="10" height="3.5" rx="1.6" fill="#f7c615" />
       </g>
       {/* ball */}
-      <circle cx="48" cy="46" r="11.5" fill="url(#pd-ball)" />
+      <circle cx="48" cy="46" r="11.5" fill={`url(#${ball})`} />
       <circle cx="48" cy="46" r="11.5" fill="none" stroke="#1a1300" strokeOpacity="0.35" strokeWidth="1" />
       <g fill="#1a1300" fillOpacity="0.72">
         <circle cx="43.8" cy="41.5" r="1.6" />
@@ -133,7 +137,7 @@ type Scene = 'start' | 'games' | 'players' | 'free'
 /** Small illustration for empty states. */
 export function Illustration({ scene, className = '' }: { scene: Scene; className?: string }) {
   return (
-    <svg viewBox="0 0 240 130" className={`mx-auto w-48 ${className}`} aria-hidden>
+    <svg viewBox="0 0 240 130" className={`mx-auto w-48 max-w-full ${className}`} aria-hidden>
       <g fill="none" stroke="currentColor" strokeOpacity="0.28" strokeWidth="1.5">
         <rect x="14" y="40" width="212" height="76" rx="6" />
         <line x1="120" y1="40" x2="120" y2="116" />

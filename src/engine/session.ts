@@ -171,11 +171,21 @@ export function fill(input: Session): Session {
  * Start ONE empty court from the queue, exactly as fill() would (same game number, start time and clean-up of "play next" / "send to back" marks).
  * Returns false when it cannot (the court is busy, or fewer people wait than a game needs). Only the start itself: the caller does the bookkeeping afterwards.
  */
+/**
+ * A redraw (pinned) belongs to the line it was made from. If the host has since changed the line (Play next, Send to back, a player added or on a break) the pin is void:
+ * drop it NOW, before any game is started. Left in place it came back to life: sending the first court cleared the "play next" mark, which put the line back as it was when
+ * the pin was made, so the pin was valid again for the SECOND court and started a different game from the one the queue had shown.
+ */
+function dropVoidPin(s: Session) {
+  if (s.pinned && s.pinned.line !== lineKey(s)) s.pinned = null
+}
+
 function startOne(s: Session, court: Court, counts: ReturnType<typeof countMatches>): boolean {
   if (court.match) return false
   const m = proposeMatch(s, busyIds(s), counts)
   if (!m) return false
   court.match = { a: m.a, b: m.b, startedAt: Date.now(), streak: 0, gid: s.nextId++ }
+  delete court.emptiedAt
   clearPrio(s, [...m.a, ...m.b])
   return true
 }
@@ -197,6 +207,7 @@ export function startCourtById(s: Session, courtId: string): Session {
   if (!c0 || c0.match) return s
   const d = clone(s)
   const court = d.courts.find((x) => x.id === courtId)!
+  dropVoidPin(d)
   if (!startOne(d, court, countMatches(d.matches))) return s
   afterManualStart(d)
   return d
@@ -210,6 +221,7 @@ export function startCourtById(s: Session, courtId: string): Session {
 export function courtsReadyToStart(s: Session): number {
   if (!s.config.manualStart || s.endedAt) return 0
   const d = clone(s)
+  dropVoidPin(d)
   const counts = countMatches(d.matches)
   let started = 0
   for (const court of d.courts) if (startOne(d, court, counts)) started++
@@ -223,6 +235,7 @@ export function courtsReadyToStart(s: Session): number {
 export function startAllEmptyCourts(s: Session): Session {
   if (!s.config.manualStart || s.endedAt) return s
   const d = clone(s)
+  dropVoidPin(d)
   const counts = countMatches(d.matches)
   let started = 0
   for (const court of d.courts) if (startOne(d, court, counts)) started++
@@ -522,6 +535,7 @@ export function cancelMatch(s: Session, courtId: string): Session {
     const ids = [...c.match.a, ...c.match.b]
     c.match = null
     c.hold = null
+    if (d.config.manualStart) c.emptiedAt = Date.now()
     // Nothing was recorded, so nobody is treated as having just played: they keep the place they had earned.
     clearPrio(d, ids)
   })
@@ -553,6 +567,7 @@ export function finishMatch(s: Session, courtId: string, r: Result): Session {
     }
     d.matches.push(rec)
     c.match = null
+    if (d.config.manualStart) c.emptiedAt = Date.now()
     for (const p of d.players) if ([...live.a, ...live.b].includes(p.id)) p.lastPlayed = d.seq
     // With manual start the court is emptied and the players go back to the pool: nobody "holds" a court, whatever the court is tagged (a Challenger tag added by
     // hand would otherwise keep the winners on a court that the host is supposed to send fresh players to).

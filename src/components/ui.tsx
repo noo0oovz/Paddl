@@ -81,7 +81,7 @@ export function Toggle({ checked, onChange, label, hint, disabled }: { checked: 
 
 export function Empty({ title, hint, scene }: { title: string; hint?: string; scene?: 'start' | 'games' | 'players' | 'free' }) {
   return (
-    <div className="card p-8 text-center">
+    <div className="card min-w-0 p-6 text-center min-[400px]:p-8">
       {scene && <div className="mb-2 text-slate-500 dark:text-slate-300"><Illustration scene={scene} /></div>}
       <div className="font-semibold">{title}</div>
       {hint && <div className="mx-auto mt-1 max-w-xs text-sm text-slate-500 dark:text-slate-400">{hint}</div>}
