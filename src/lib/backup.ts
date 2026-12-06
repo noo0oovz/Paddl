@@ -1,5 +1,6 @@
 import { COURT_TAGS, type Session } from '../engine/types'
 import type { RosterEntry } from '../store'
+import { nameKey } from './names'
 
 /** What a backup file contains. `app` + `version` let us reject files that are not ours and migrate later. */
 export interface Backup {
@@ -41,8 +42,12 @@ export function sessionProblem(s: unknown): string | null {
   if (!['doubles', 'singles', 'teams'].includes(c.format as string)) return 'unknown format'
   if (!['fair', 'winners', 'skill', 'robin', 'mystery'].includes(c.mode as string)) return 'unknown mode'
   if (!isNum(c.target) || !isNum(c.maxStreak)) return 'bad game rules'
+  if (c.manualStart !== undefined && typeof c.manualStart !== 'boolean') return 'bad game rules' // optional, but a wrong value would silently switch the courts from automatic to manual
   if (!Array.isArray(s.players) || !Array.isArray(s.courts) || !Array.isArray(s.matches) || !Array.isArray(s.teams)) return 'missing lists'
   if (!isNum(s.seq) || !isNum(s.nextId)) return 'missing counters'
+  // `pinned` (a redrawn next match) is optional, but the queue reads pinned.a and pinned.b on EVERY action: one that is not {a: ids, b: ids, line} made
+  // every tap throw "is not iterable" and left the night impossible to play or end.
+  if (s.pinned !== undefined && s.pinned !== null && (!isObj(s.pinned) || !ids(s.pinned.a) || !ids(s.pinned.b) || !isStr(s.pinned.line))) return 'a redrawn next match is malformed'
 
   const known = new Set<string>()
   for (const p of s.players as unknown[]) {
@@ -133,11 +138,16 @@ export function mergeBackup(cur: { sessions: Session[]; roster: RosterEntry[] },
   let kept = 0
   for (const s of b.sessions) {
     const mine = byId.get(s.id)
-    if (!mine) { byId.set(s.id, s); added++ } else if (s.matches.length > mine.matches.length || (!mine.endedAt && s.endedAt)) { byId.set(s.id, s); updated++ } else kept++
+    // Whichever copy has more games wins, so a restore can never throw away games played since the backup was made. Only when both have the SAME number of
+    // games does "ended" decide (the backup was ended and the device copy was not): then nothing is lost by taking it.
+    const more = !!mine && s.matches.length > mine.matches.length
+    const same = !!mine && s.matches.length === mine.matches.length
+    if (!mine) { byId.set(s.id, s); added++ } else if (more || (same && !mine.endedAt && !!s.endedAt)) { byId.set(s.id, s); updated++ } else kept++
   }
   const sessions = [...byId.values()].sort((x, y) => y.createdAt - x.createdAt)
 
-  const seen = new Map(cur.roster.map((r) => [r.name.toLowerCase(), r]))
-  for (const r of b.roster) if (!seen.has(r.name.toLowerCase())) seen.set(r.name.toLowerCase(), r)
+  // names that look the same are one regular, however they were typed (composed or decomposed accents, capitals, full-width letters)
+  const seen = new Map(cur.roster.map((r) => [nameKey(r.name), r]))
+  for (const r of b.roster) if (nameKey(r.name) && !seen.has(nameKey(r.name))) seen.set(nameKey(r.name), r)
   return { sessions, roster: [...seen.values()].slice(0, 200), added, updated, kept }
 }

@@ -65,9 +65,9 @@ export function Stepper({ value, min, max, onChange, label }: { value: number; m
   )
 }
 
-export function Toggle({ checked, onChange, label, hint }: { checked: boolean; onChange: (b: boolean) => void; label: string; hint?: string }) {
+export function Toggle({ checked, onChange, label, hint, disabled }: { checked: boolean; onChange: (b: boolean) => void; label: string; hint?: string; disabled?: boolean }) {
   return (
-    <button type="button" role="switch" aria-checked={checked} onClick={() => onChange(!checked)} className="flex w-full items-center justify-between gap-3 py-1 text-left">
+    <button type="button" role="switch" aria-checked={checked} disabled={disabled} onClick={() => onChange(!checked)} className={`flex w-full items-center justify-between gap-3 py-1 text-left ${disabled ? 'cursor-not-allowed opacity-55' : ''}`}>
       <span>
         <span className="block text-sm font-semibold">{label}</span>
         {hint && <span className="block text-xs text-slate-500 dark:text-slate-400">{hint}</span>}

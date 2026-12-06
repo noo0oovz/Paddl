@@ -40,6 +40,15 @@ export function elapsed(since: number, now: number): string {
 export const join = (names: string[]) => names.join(' & ')
 
 /**
+ * A finished game's score with the WINNER's score first ("11–3"). Games are stored as side A then side B, so a win by side B was printed "3–11" under the
+ * winners' names, which reads as if the winners scored 3.
+ */
+export function winnerFirstScore(m: { scoreA: number | null; scoreB: number | null; winner: 'a' | 'b' | null }): string {
+  if (m.scoreA === null || m.scoreB === null) return ''
+  return m.winner === 'b' ? `${m.scoreB}–${m.scoreA}` : `${m.scoreA}–${m.scoreB}`
+}
+
+/**
  * Re-render on an interval (used for live elapsed timers). Every 10 s by default: a refresh of the Courts screen costs about
  * 2 ms even with 80 players, 12 courts and 600 games, so this is cheap, and a minute counter is never more than 10 s late
  * (it used to be up to 30 s).
@@ -81,7 +90,14 @@ export function useWakeLock(active: boolean) {
 export const TAP_ARM_MS = 800
 /** The automated browser tests record results within milliseconds of a game starting on purpose; they switch the guard off. */
 const armingOff = () => { try { return localStorage.getItem('paddl:test-no-arming') === '1' } catch { return false } }
-export const gameIsArmed = (startedAt: number, now = Date.now()) => armingOff() || now - startedAt >= TAP_ARM_MS
+export const gameIsArmed = (startedAt: number, now = Date.now()) => {
+  if (armingOff()) return true
+  const age = now - startedAt
+  // A start time well in the FUTURE (the clock was set back, or a restored backup came from a phone with a different clock) is not a game that has just
+  // started: a double tap lands within a fraction of a second of the start, never minutes before it. Treating it as "too new to tap" made the one-tap
+  // winner button do nothing at all, with no message. A small negative age (a few milliseconds of clock skew) is still a game that has just started.
+  return age >= TAP_ARM_MS || age < -TAP_ARM_MS
+}
 
 /**
  * True for a real Enter press. The Enter that confirms an IME conversion (Japanese, Chinese, Korean, some phone keyboards)

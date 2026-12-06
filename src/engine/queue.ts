@@ -212,7 +212,9 @@ export function proposeMatch(s: Session, exclude: Set<string>, counts = countMat
     const must = normal.filter((u) => u.debt > cutoff)
     const needed = r - must.length
     let tied = normal.filter((u) => u.debt <= cutoff && (widePool(s) ? u.debt >= cutoff - 1 : u.debt === cutoff))
-    if (!widePool(s)) {
+    // Manual start: the host sends each game, so a court that finished earlier is NOT waiting for its own four to come back. Everyone owed the same number of games
+    // is a candidate, and the split cost (fewest repeated partners and opponents) decides, so a night with several courts really mixes the whole pool.
+    if (!widePool(s) && !s.config.manualStart) {
       // Waiting longer beats variety. Among players on the same number of games, only those who have waited at least
       // as long as the last person who would get in are eligible, so someone who has just come off court can never
       // be picked ahead of someone who was already waiting (that is what made the "on deck" match change).

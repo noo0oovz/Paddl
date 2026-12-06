@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cell, resultsCsv } from './csv'
+import { cell, localIsoDate, resultsCsv } from './csv'
 import { createSession, finishMatch } from '../engine/session'
 import { standings } from '../engine/stats'
 import { placeLabels } from '../components/Standings'
@@ -30,6 +30,54 @@ describe('csv cell', () => {
   it('keeps non-latin and accented names intact', () => {
     expect(cell('José Ñandú')).toBe('José Ñandú')
     expect(cell('李小龍')).toBe('李小龍')
+  })
+})
+
+describe('csv: the date is the host\'s own calendar day, and a game stored twice counts once', () => {
+  // The date used the UTC day, so a night started at 06:30 in Manila (still yesterday in UTC) printed yesterday's date, and one at 19:00 in Los Angeles printed tomorrow's.
+  // Built from LOCAL parts, so it is right whatever time zone this test runs in: 00:30 and 23:30 are the two hours most likely to land on a different UTC day.
+  it('prints the local day for a night that starts just after midnight and one that starts just before it', () => {
+    for (const [h, m] of [[0, 30], [6, 30], [12, 0], [23, 30]]) {
+      const at = new Date(2026, 11, 5, h, m, 0).getTime()
+      expect(localIsoDate(at), `${h}:${m}`).toBe('2026-12-05')
+      let s = createSession('Night', { courts: 1 }, Array.from({ length: 4 }, (_, i) => ({ name: `P${i + 1}` })))
+      s = { ...s, createdAt: at }
+      expect(resultsCsv(s).split('\r\n')[1].startsWith('2026-12-05,'), `${h}:${m}`).toBe(true)
+    }
+  })
+  // The offset is a parameter, so this fails on a machine set to UTC too (a CI runner), where the code that read the UTC date would have looked right.
+  it('gives the local day for any time zone, whatever zone the machine running the test is in', () => {
+    const MANILA = -480, LOS_ANGELES = 480, KIRITIMATI = -840, UTC = 0, NEW_YORK = 300
+    const at = (iso: string) => Date.parse(iso)
+    // 2026-12-04 22:30 UTC is 06:30 on the 5th in Manila, 14:30 on the 4th in Los Angeles, 17:30 on the 4th in New York
+    expect(localIsoDate(at('2026-12-04T22:30:00Z'), MANILA)).toBe('2026-12-05')
+    expect(localIsoDate(at('2026-12-04T22:30:00Z'), LOS_ANGELES)).toBe('2026-12-04')
+    expect(localIsoDate(at('2026-12-04T22:30:00Z'), NEW_YORK)).toBe('2026-12-04')
+    expect(localIsoDate(at('2026-12-04T22:30:00Z'), UTC)).toBe('2026-12-04')
+    // 2026-12-06 03:00 UTC is 19:00 on the 5th in Los Angeles, and 17:00 on the 6th in Kiritimati
+    expect(localIsoDate(at('2026-12-06T03:00:00Z'), LOS_ANGELES)).toBe('2026-12-05')
+    expect(localIsoDate(at('2026-12-06T03:00:00Z'), KIRITIMATI)).toBe('2026-12-06')
+    // the edges of a day, and the turn of a month and of a year
+    expect(localIsoDate(at('2026-12-31T16:00:00Z'), MANILA)).toBe('2027-01-01')
+    expect(localIsoDate(at('2026-12-31T15:59:59Z'), MANILA)).toBe('2026-12-31')
+    expect(localIsoDate(at('2026-03-01T00:30:00Z'), LOS_ANGELES)).toBe('2026-02-28')
+  })
+  it('counts a game stored twice once in the header and in the Games block, like the standings do', () => {
+    let s = createSession('Dup', { courts: 1 }, Array.from({ length: 8 }, (_, i) => ({ name: `P${i + 1}` })))
+    for (let i = 0; i < 3; i++) s = finishMatch(s, s.courts[0].id, { winner: 'a', scoreA: null, scoreB: null })
+    const doubled = { ...s, matches: [...s.matches, { ...s.matches[0] }] } // a restored backup that holds game 1 twice
+    const lines = resultsCsv(doubled).split('\r\n')
+    expect(lines[1]).toContain('3 games')
+    const gamesStart = lines.indexOf('Games') + 2
+    expect(lines.slice(gamesStart).filter((l) => /^\d+,/.test(l))).toHaveLength(3)
+    // the table itself already counted one game per id: the totals must agree with the CSV
+    expect(standings(doubled).reduce((n, r) => n + r.played, 0)).toBe(3 * 4)
+  })
+  it('a player who played every game they were here for sat out none, even when a game is stored twice', () => {
+    let s = createSession('Dup', { courts: 1 }, Array.from({ length: 4 }, (_, i) => ({ name: `P${i + 1}` })))
+    for (let i = 0; i < 3; i++) s = finishMatch(s, s.courts[0].id, { winner: 'a', scoreA: null, scoreB: null })
+    const doubled = { ...s, matches: [...s.matches, { ...s.matches[0] }, { ...s.matches[1] }] }
+    for (const r of standings(doubled)) expect(r.satOut, `${r.name} sat out`).toBe(0)
   })
 })
 

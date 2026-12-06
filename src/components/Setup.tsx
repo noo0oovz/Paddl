@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { ArrowLeft, Play, Plus, X } from 'lucide-react'
-import { createSession, sessionReady, type NewPlayer } from '../engine/session'
+import { createSession, nameKey, norm, sessionReady, type NewPlayer } from '../engine/session'
 import { DEFAULT_CONFIG, FORMAT_INFO, MODE_INFO, type Config, type Format, type Mode } from '../engine/types'
 import { addSession, useData } from '../store'
 import { Segmented, Stepper, Toggle } from './ui'
@@ -25,7 +25,8 @@ export function courtsExactlyFull(mode: Mode, format: Format, courts: number, pl
 }
 
 function parseNames(text: string): string[] {
-  return text.split(/[\n,;]+/).map((x) => x.trim().replace(/\s+/g, ' ')).filter(Boolean)
+  // norm drops invisible characters, so a pasted blank-looking name (a zero-width space, the Hangul filler) is skipped like an empty one
+  return text.split(/[\n,;]+/).map(norm).filter(Boolean)
 }
 
 export default function Setup({ onCancel }: { onCancel: () => void }) {
@@ -40,20 +41,23 @@ export default function Setup({ onCancel }: { onCancel: () => void }) {
   const set = (patch: Partial<Config>) => setCfg((c) => ({ ...c, ...patch }))
 
   const isTeams = cfg.format === 'teams'
-  const taken = useMemo(() => new Set([...players.map((p) => p.name), ...pairs.flat().map((p) => p.name)].map((n) => n.toLowerCase())), [players, pairs])
+  // names are compared the way the engine compares them (nameKey), so "José" typed two ways or full-width "Ａｎａ" are caught here, not only after Start
+  const taken = useMemo(() => new Set([...players.map((p) => p.name), ...pairs.flat().map((p) => p.name)].map(nameKey)), [players, pairs])
   const MAX_PLAYERS = 80
   const [note, setNote] = useState<string | null>(null)
   const skill = cfg.mode === 'skill'
+  // Manual start empties a court after every game, which is the opposite of Winners stay (the winners keep the court), so the two cannot be combined.
+  const canManual = cfg.mode !== 'winners' && !cfg.challengerCourt
 
   /** The people a block of typed or pasted text would add (new names only, within the cap). */
   function freshFrom(text: string, already: NewPlayer[] = players): NewPlayer[] {
     const fresh: NewPlayer[] = []
-    const seen = new Set([...taken, ...already.map((p) => p.name.toLowerCase())])
+    const seen = new Set([...taken, ...already.map((p) => nameKey(p.name))])
     for (const raw of parseNames(text)) {
-      const n = cut(raw, 30).trim() // cut BEFORE the duplicate check, so two long names that share their first 30 letters are one name
-      if (!n || seen.has(n.toLowerCase())) continue
-      seen.add(n.toLowerCase())
-      const known = roster.find((r) => r.name.toLowerCase() === n.toLowerCase())
+      const n = norm(cut(raw, 30)) // cut BEFORE the duplicate check, so two long names that share their first 30 letters are one name
+      if (!n || seen.has(nameKey(n))) continue
+      seen.add(nameKey(n))
+      const known = roster.find((r) => nameKey(r.name) === nameKey(n))
       fresh.push({ name: n, level: known?.level ?? 3.5 })
     }
     return fresh
@@ -71,34 +75,47 @@ export default function Setup({ onCancel }: { onCancel: () => void }) {
   // A name typed but not yet confirmed with Enter still counts: tapping Start must not silently drop it.
   const pendingPlayers = isTeams ? [] : freshFrom(draft, []).slice(0, Math.max(0, MAX_PLAYERS - players.length))
   const pendingPair = (() => {
-    const [x, y] = pairDraft.map((n) => cut(n.trim().replace(/\s+/g, ' '), 30).trim())
-    if (!isTeams || !x || !y || x.toLowerCase() === y.toLowerCase() || taken.has(x.toLowerCase()) || taken.has(y.toLowerCase())) return null
+    const [x, y] = pairDraft.map((n) => norm(cut(n, 30)))
+    if (!isTeams || !x || !y || nameKey(x) === nameKey(y) || taken.has(nameKey(x)) || taken.has(nameKey(y))) return null
     return [x, y] as const
   })()
   const allPlayers = [...players, ...pendingPlayers]
-  const allPairs = pendingPair ? [...pairs, [{ name: pendingPair[0], level: roster.find((r) => r.name.toLowerCase() === pendingPair[0].toLowerCase())?.level ?? 3.5 }, { name: pendingPair[1], level: roster.find((r) => r.name.toLowerCase() === pendingPair[1].toLowerCase())?.level ?? 3.5 }] as [NewPlayer, NewPlayer]] : pairs
+  const allPairs = pendingPair ? [...pairs, [{ name: pendingPair[0], level: roster.find((r) => nameKey(r.name) === nameKey(pendingPair[0]))?.level ?? 3.5 }, { name: pendingPair[1], level: roster.find((r) => nameKey(r.name) === nameKey(pendingPair[1]))?.level ?? 3.5 }] as [NewPlayer, NewPlayer]] : pairs
   const problem = sessionReady(cfg, allPlayers.length, allPairs.length)
 
   function addPair() {
-    const [x, y] = pairDraft.map((n) => cut(n.trim().replace(/\s+/g, ' '), 30))
+    const [x, y] = pairDraft.map((n) => norm(cut(n, 30)))
     if (!x || !y) return
-    if (x.toLowerCase() === y.toLowerCase()) { setNote('A team needs two different people.'); return }
-    const twice = [x, y].find((n) => taken.has(n.toLowerCase()))
+    if (nameKey(x) === nameKey(y)) { setNote('A team needs two different people.'); return }
+    const twice = [x, y].find((n) => taken.has(nameKey(n)))
     if (twice) { setNote(`${twice} is already on a team.`); return }
     setNote(null)
-    const lv = (n: string) => roster.find((r) => r.name.toLowerCase() === n.toLowerCase())?.level ?? 3.5
+    const lv = (n: string) => roster.find((r) => nameKey(r.name) === nameKey(n))?.level ?? 3.5
     setPairs((p) => [...p, [{ name: x, level: lv(x) }, { name: y, level: lv(y) }]])
     setPairDraft(['', ''])
   }
 
   function start() {
     if (problem) return
-    addSession(createSession(cut(name.trim(), 60), { ...cfg, challengerCourt: cfg.courts >= 2 ? cfg.challengerCourt : false }, allPlayers, allPairs))
+    addSession(createSession(cut(name.trim(), 60), { ...cfg, challengerCourt: cfg.courts >= 2 ? cfg.challengerCourt : false, manualStart: cfg.courts >= 2 && canManual && !!cfg.manualStart }, allPlayers, allPairs))
     onCancel() // leave the setup screen; the new session is now the active one
   }
 
-  const suggestions = roster.filter((r) => !taken.has(r.name.toLowerCase())).slice(0, 14)
-  const dupe = taken.has(draft.trim().replace(/\s+/g, ' ').toLowerCase())
+  // Regulars not already in the list. An old roster can hold names that look the same (a composed and a decomposed accent) or a blank-looking one: show each person
+  // once under their cleaned name, so "Add all" adds exactly as many people as there are chips.
+  const suggestions = (() => {
+    const seenKeys = new Set<string>()
+    const out: typeof roster = []
+    for (const r of roster) {
+      const n = norm(r.name)
+      if (!n || taken.has(nameKey(n)) || seenKeys.has(nameKey(n))) continue
+      seenKeys.add(nameKey(n))
+      out.push({ name: n, level: r.level })
+      if (out.length >= 14) break
+    }
+    return out
+  })()
+  const dupe = taken.has(nameKey(draft))
 
   return (
     <div className="mx-auto w-full max-w-2xl px-4 pt-4 pb-32">
@@ -147,7 +164,20 @@ export default function Setup({ onCancel }: { onCancel: () => void }) {
             <Stepper label="courts" value={cfg.courts} min={1} max={12} onChange={(n) => set(n < 2 ? { courts: n, challengerCourt: false } : { courts: n })} />
           </div>
           {courtsExactlyFull(cfg.mode, cfg.format, cfg.courts, allPlayers.length) && (
-            <p role="note" className="-mt-2 text-xs text-slate-500 dark:text-slate-400">With exactly this many players the same groups will keep meeting. A few players more or fewer, but not a whole extra group, lets everyone mix.</p>
+            <p role="note" className="-mt-2 text-xs text-slate-500 dark:text-slate-400">With exactly this many players the same groups will keep meeting. A few players more or fewer, but not a whole extra group, lets everyone mix{canManual && cfg.courts >= 2 && !cfg.manualStart ? '. Or turn on "I send each game to the court myself" below.' : '.'}</p>
+          )}
+          {cfg.courts >= 2 && (
+            <div>
+              <Toggle
+                checked={!!cfg.manualStart && canManual}
+                onChange={(b) => set({ manualStart: b })}
+                disabled={!canManual}
+                label="I send each game to the court myself"
+                hint={canManual
+                  ? 'Courts start empty and stay empty after each game until you tap Send. When another court finishes, everyone waiting can be mixed, so the same four do not keep playing each other.'
+                  : 'Not available with Winners stay or a Challenger court, because the winners stay on the court there.'}
+              />
+            </div>
           )}
           <div>
             <div className="label">Play to</div>

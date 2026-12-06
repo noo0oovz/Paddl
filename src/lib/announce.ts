@@ -13,28 +13,34 @@ export function sayNames(names: string[]): string {
   return `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}`
 }
 
-/** Make a name easy to pronounce: drop emoji and symbols, collapse spacing, spell out "&". */
+/** Make a name easy to pronounce: drop emoji and symbols, collapse spacing, spell out "&". May be empty when nothing is left to say. */
 export function speakable(name: string): string {
   return name
     .replace(/&/g, ' and ')
-    .replace(/[\p{Extended_Pictographic}️‍]/gu, '')
+    .replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '')
     .replace(/[_*#@<>[\]{}|\\/^~`=+]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
 }
 
+/**
+ * A PLAYER's name for the call-out. A name with nothing left to say (only emoji or symbols) is announced as "a player", so the call-out still has someone in
+ * it: "Court 1. Ana, versus, a player." and not "Court 1. Ana, versus, ." with nobody named.
+ */
+export const speakPlayer = (name: string): string => speakable(name) || 'a player'
+
 /** The court that has just started: "Court 1. Ana and Ben, versus, Cara and Dan. Please come to the court." */
 export function courtCall(court: string, a: string[], b: string[]): string {
-  const left = sayNames(a.map(speakable))
-  const right = sayNames(b.map(speakable))
+  const left = sayNames(a.map(speakPlayer))
+  const right = sayNames(b.map(speakPlayer))
   return `${speakable(court)}. ${left}, versus, ${right}. Please head to the court.`
 }
 
 /** The next match: "Up next. Ana and Ben, versus, Cara and Dan. Please get ready." */
 export function upNextCall(a: string[], b: string[] | null): string {
-  const left = sayNames(a.map(speakable))
+  const left = sayNames(a.map(speakPlayer))
   if (!b) return `Up next. ${left}, you are challenging the winners. Please get ready.`
-  const right = sayNames(b.map(speakable))
+  const right = sayNames(b.map(speakPlayer))
   return `Up next. ${left}, versus, ${right}. Please get ready.`
 }
 

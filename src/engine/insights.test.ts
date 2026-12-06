@@ -81,7 +81,42 @@ describe('awards', () => {
     ]
     const social = awards(s).find((x) => x.id === 'social')!
     expect(social.winner).toBe('P1')
-    expect(social.detail).toMatch(/3 partners and faced 4 opponents/)
+    // P1 (a) partnered b, e and d and faced c, d, f and b: five different people (b, c, d, e, f)
+    expect(social.detail).toBe('met 5 different people (partners and opponents)')
+  })
+
+  // The sentence names everyone tied, so its number must be true of EVERY one of them (it used to quote the first tied player's split into partners and
+  // opponents, which was wrong for the others). Counted by hand: each tied player met the same number of different people, but not the same split.
+  it('Social Butterfly tie: the number quoted is true for every player named', () => {
+    const s = createSession('t', { courts: 1 }, names(8))
+    const [p1, p2, p3, p4, p5, p6, p7, p8] = ids(s)
+    // five unscored doubles games from the review: P7 and P8 are the two who met the most people
+    const plain = (i: number, a: string[], b: string[], winner: 'a' | 'b'): Match => ({ ...game(s, i, a, b, 0, 0), scoreA: null, scoreB: null, winner })
+    s.matches = [
+      plain(0, [p4, p2], [p7, p1], 'b'),
+      plain(1, [p7, p6], [p5, p8], 'a'),
+      plain(2, [p3, p8], [p1, p5], 'a'),
+      plain(3, [p3, p7], [p5, p4], 'a'),
+      plain(4, [p1, p2], [p8, p4], 'b'),
+    ]
+    const met = (id: string) => {
+      const out = new Set<string>()
+      for (const m of s.matches) {
+        const mine = m.a.includes(id) ? m.a : m.b.includes(id) ? m.b : null
+        if (!mine) continue
+        for (const x of [...m.a, ...m.b]) if (x !== id) out.add(x)
+      }
+      return out.size
+    }
+    const social = awards(s).find((x) => x.id === 'social')!
+    expect(social).toBeTruthy()
+    const who = social.who ?? []
+    expect(who.length).toBeGreaterThan(1)
+    const idOf = (n: string) => s.players.find((p) => p.name === n)!.id
+    const counts = who.map((n) => met(idOf(n)))
+    // everyone named met exactly the number the sentence says, and nobody met more
+    for (const c of counts) expect(social.detail).toContain(`met ${c} different people`)
+    expect(Math.max(...s.players.map((p) => met(p.id)))).toBe(counts[0])
   })
 
   it('Marathon Match: the longest recorded game', () => {

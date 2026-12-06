@@ -75,18 +75,22 @@ export function queueEta(s: Session, now = Date.now()): Map<string, Eta> {
   return out
 }
 
-export function etaText(e: Eta | undefined): string | null {
+/**
+ * `manual`: the host sends each game to its court, so "up now" would be a promise nobody keeps. A player whose game is ready is told so ("ready to send"), and
+ * everyone else keeps the usual estimate.
+ */
+export function etaText(e: Eta | undefined, manual = false): string | null {
   if (!e) return null
-  if (e.games === 0 && e.ms === 0) return 'up now'
+  if (e.games === 0 && e.ms === 0) return manual ? 'ready to send' : 'up now'
   const mins = Math.max(1, Math.round(e.ms / 60000))
   const g = e.games <= 1 ? 'next game' : `~${e.games} games`
   return `${g} (~${mins} min)`
 }
 
 /** The same estimate for the sentence "Up in …" (the plain text reads "next game", which does not fit after "in"). */
-export function etaIn(e: Eta | undefined): string | null {
+export function etaIn(e: Eta | undefined, manual = false): string | null {
   if (!e) return null
-  if (e.games === 0 && e.ms === 0) return 'now'
+  if (e.games === 0 && e.ms === 0) return manual ? 'as soon as you send them' : 'now'
   const mins = Math.max(1, Math.round(e.ms / 60000))
   return e.games <= 1 ? `about ${mins} min` : `about ${e.games} games (~${mins} min)`
 }
@@ -195,20 +199,6 @@ function isClose(m: Match): boolean {
   return m.scoreA !== null && m.scoreB !== null && !!m.winner && Math.abs(m.scoreA - m.scoreB) <= 2
 }
 
-/** Distinct partners + opponents a player met over the session. */
-function variety(s: Session, id: string): { partners: number; opponents: number } {
-  const partners = new Set<string>()
-  const opponents = new Set<string>()
-  for (const m of distinctGames(s.matches)) {
-    const mine = m.a.includes(id) ? m.a : m.b.includes(id) ? m.b : null
-    if (!mine) continue
-    const other = mine === m.a ? m.b : m.a
-    mine.filter((x) => x !== id).forEach((x) => partners.add(x))
-    other.forEach((x) => opponents.add(x))
-  }
-  return { partners: partners.size, opponents: opponents.size }
-}
-
 function fmtMin(ms: number): string {
   const m = Math.round(ms / 60000)
   return m < 60 ? `${Math.max(m, 1)} min` : `${Math.floor(m / 60)} h ${m % 60} min`
@@ -295,22 +285,22 @@ function coreAwards(session: Session): Award[] {
 
   // Social Butterfly: most different partners + opponents met. Needs at least 3 distinct people.
   const social = (teams ? [] : rows)
-    .map((r) => ({ r, v: variety(s, r.id) }))
-    .map((x) => ({ ...x, total: new Set([...partnersOf(s, x.r.id), ...opponentsOf(s, x.r.id)]).size }))
+    .map((r) => ({ r, total: new Set([...partnersOf(s, r.id), ...opponentsOf(s, r.id)]).size }))
   const bestSocial = Math.max(0, ...social.map((x) => x.total))
   if (!teams && bestSocial >= 3) {
     const tied = social.filter((x) => x.total === bestSocial)
     // Tiebreak: more games played means the variety is more impressive, so keep only those with the max games.
     const maxGames = Math.max(...tied.map((x) => x.r.played))
     const final = tied.filter((x) => x.r.played === maxGames)
-    const v = final[0].v
+    // The sentence must be true of EVERYONE named. The ranking is by the number of different people met (bestSocial); two tied players can differ in
+    // how that splits into partners and opponents, so quoting one player's split for the whole group was wrong. Quote the shared number instead.
     const g = shared(
       final.map((x) => x.r.name),
       rows.length,
       // in singles nobody has a partner, so the sentence is only about opponents
       s.config.format === 'singles'
-        ? `faced ${v.opponents} different opponent${v.opponents === 1 ? '' : 's'}`
-        : `played with ${v.partners} partner${v.partners === 1 ? '' : 's'} and faced ${v.opponents} opponent${v.opponents === 1 ? '' : 's'}`,
+        ? `faced ${bestSocial} different opponent${bestSocial === 1 ? '' : 's'}`
+        : `met ${bestSocial} different people (partners and opponents)`,
     )
     if (g) out.push({ id: 'social', emoji: '🦋', title: 'Social Butterfly', ...g })
   }
@@ -517,7 +507,11 @@ export interface BoardStats {
 
 export function boardStats(s: Session, now = Date.now()): BoardStats {
   const waitingIds = s.players.filter((p) => p.status === 'active' && waitMs(s, p.id, now) !== null).map((p) => p.id)
-  const playing = s.players.filter((p) => p.status === 'active').length
+  // Normally the courts are always full, so "playing" is everyone who is here (it has always been that number). With manual start courts sit empty while the host
+  // decides, so "12 playing, 12 waiting" would be wrong: count the people really on a court.
+  const playing = s.config.manualStart
+    ? s.courts.reduce((n, c) => n + (c.match ? c.match.a.length + c.match.b.length : 0), 0)
+    : s.players.filter((p) => p.status === 'active').length
   const longest = longestWait(s, waitingIds.map((id) => [id]), now)
   return { games: s.matches.length, playing, waiting: waitingIds.length, longestWaitMs: longest ? longest.ms : null }
 }
@@ -531,11 +525,19 @@ export function highlightsNotInAwards(s: Session): Highlight[] {
   const sum = summarize(s)
   const have = new Set(awards(s).map((a) => a.id))
   const out: Highlight[] = []
+  // When several pairs (or players) are level on top, name them all: which one was recorded first must never decide who gets the tile.
   if (sum.bestDuo && !have.has('duo')) {
-    out.push({ key: 'duo', label: 'Best duo', value: sum.bestDuo.ids.map((id) => nameOf(s, id)).join(' & '), sub: `${sum.bestDuo.wins}–${sum.bestDuo.losses} together` })
+    const duos = sum.bestDuos
+    out.push({
+      key: 'duo',
+      label: duos.length > 1 ? 'Best duos' : 'Best duo',
+      value: duos.map((d) => d.ids.map((id) => nameOf(s, id)).join(' & ')).join(', '),
+      sub: `${sum.bestDuo.wins}–${sum.bestDuo.losses} together${duos.length > 1 ? ' (tied)' : ''}`,
+    })
   }
   if (sum.hotStreak && !have.has('streak')) {
-    out.push({ key: 'streak', label: 'Hot streak', value: sum.hotStreak.name, sub: `${sum.hotStreak.longestStreak} in a row` })
+    const hot = sum.hotStreaks
+    out.push({ key: 'streak', label: 'Hot streak', value: hot.map((r) => r.name).join(', '), sub: `${sum.hotStreak.longestStreak} in a row${hot.length > 1 ? ' (tied)' : ''}` })
   }
   return out
 }

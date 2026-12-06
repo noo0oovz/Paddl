@@ -74,16 +74,19 @@ export default function Standings({ s }: { s: Session }) {
           </tbody>
         </table>
       </div>
-      {!scored && [...new Map([...badges.values()].flat().map((a) => [a.id, a])).values()].length > 0 && (
-        <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{[...new Map([...badges.values()].flat().map((a) => [a.id, a])).values()].map((a) => `${a.emoji} ${a.title}`).join('  ·  ')}</p>
-      )}
-      {note && <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{note}</p>}
-      {reasons.length > 0 && (
-        <ul aria-label="Why level players are in this order" className="mt-1 list-disc space-y-0.5 pl-5 text-xs text-slate-500 dark:text-slate-400">
-          {reasons.map((r) => <li key={r}>{r}</li>)}
-        </ul>
-      )}
-      <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Ranked by wins, then win %, then head-to-head{isScoredSession(s.matches) ? ', then points' : ''}. GP = games played.</p>
+      {/* The notes sit on a surface of their own: bare over the night photo, the ball's glare right behind them dropped small grey text to about 3:1. */}
+      <div className="card-flat mt-3 space-y-1.5 !rounded-2xl px-3.5 py-3 text-xs text-slate-600 dark:text-slate-300">
+        {!scored && [...new Map([...badges.values()].flat().map((a) => [a.id, a])).values()].length > 0 && (
+          <p>{[...new Map([...badges.values()].flat().map((a) => [a.id, a])).values()].map((a) => `${a.emoji} ${a.title}`).join('  ·  ')}</p>
+        )}
+        {note && <p>{note}</p>}
+        {reasons.length > 0 && (
+          <ul aria-label="Why level players are in this order" className="list-disc space-y-0.5 pl-5">
+            {reasons.map((r) => <li key={r}>{r}</li>)}
+          </ul>
+        )}
+        <p>Ranked by wins, then win %, then head-to-head{isScoredSession(s.matches) ? ', then points' : ''}. GP = games played.</p>
+      </div>
     </div>
   )
 }

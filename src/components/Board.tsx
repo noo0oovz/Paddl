@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, Crown, Lock, LockOpen, Maximize2, Minimize2, Tv, Undo2, Volume2, VolumeX, X } from 'lucide-react'
+import { Check, Crown, Lock, LockOpen, Maximize2, Minimize2, Send, Tv, Undo2, Volume2, VolumeX, X } from 'lucide-react'
 import type { Session } from '../engine/types'
 import { COURT_TAGS } from '../engine/types'
 import { previewQueue, waitingUnits } from '../engine/queue'
-import { finishMatch } from '../engine/session'
+import { finishMatch, startCourtById } from '../engine/session'
 import { boardStats, etaText, groupWaitMs, longestWait, queueEta, rivalryFor, streakCall, waitText } from '../engine/insights'
 import { nameOf } from '../engine/stats'
 import { setSound, useSound } from '../lib/cues'
 import { buzz } from '../lib/haptics'
 import { UNLOCK_HOLD_MS, elapsed, fmtTime, gameIsArmed, join, plural, useNow } from '../lib/util'
 import { useHold } from '../lib/useHold'
-import { undo, updateActive, useData } from '../store'
+import { useAutoScroll } from '../lib/autoScroll'
+import { changeCount, undo, undoIfUnchanged, updateActive, useData } from '../store'
 import { CourtLines, PaddleBall } from './art'
 import { TeamPanel, VsMark } from './TeamPanel'
 import VoiceSheet from './VoiceSheet'
@@ -45,14 +46,17 @@ export default function Board({ s, onClose }: { s: Session; onClose: () => void 
   ])
   const { speakingId, announce: speakNow } = useAnnouncer(contexts)
   const announce = (id: string, text: string) => { speakNow(id, text) }
-  const [toast, setToast] = useState<{ text: string; id: number } | null>(null)
+  const [toast, setToast] = useState<{ text: string; id: number; at: number } | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const eta = queueEta(s, now)
+  const firstEmptyId = s.courts.find((c) => !c.match)?.id
   const waiting = waitingUnits(s)
   const longest = longestWait(s, waiting.map((u) => u.ids), now)
   const stats = boardStats(s, now)
 
   const boardRef = useRef<HTMLDivElement>(null)
+  // Display mode is for a screen on a wall that nobody scrolls: with more courts than fit, it glides down and back up on its own (see lib/autoScroll.ts).
+  useAutoScroll(boardRef, display)
 
   // The page behind the Board is locked while it is open, so a swipe always scrolls the Board.
   useEffect(() => {
@@ -108,7 +112,8 @@ export default function Board({ s, onClose }: { s: Session; onClose: () => void 
 
   function show(text: string) {
     if (timer.current) clearTimeout(timer.current)
-    setToast({ text, id: Date.now() })
+    // changeCount() is read AFTER the result was saved, so it names exactly that change
+    setToast({ text, id: Date.now(), at: changeCount() })
     timer.current = setTimeout(() => setToast(null), 6000)
   }
 
@@ -139,6 +144,18 @@ export default function Board({ s, onClose }: { s: Session; onClose: () => void 
   function doUndo() {
     if (undo()) buzz('undo')
     setToast(null)
+  }
+  /** The toast's Undo takes back the RESULT it names, and only while that is still the latest change: with manual start the host may have sent the next players since,
+   *  and a plain undo would then take back that start instead. */
+  function undoResult() {
+    if (toast && undoIfUnchanged(toast.at)) buzz('undo')
+    setToast(null)
+  }
+
+  /** Manual start: send the next players to one empty court. A plain tap: starting a game is harmless and can be undone, unlike recording a result. */
+  function send(courtId: string) {
+    if (locked) { nudgeLocked(); return }
+    if (updateActive((x) => startCourtById(x, courtId))) buzz('win')
   }
 
   const iconBtn = 'btn border border-white/15 bg-[var(--glass-flat)] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] hover:bg-white/10'
@@ -190,8 +207,8 @@ export default function Board({ s, onClose }: { s: Session; onClose: () => void 
           </div>
         </div>
 
-        {s.courts.some((c) => c.match) && !display && (
-          <p className={`mb-3 text-sm font-medium ${locked ? 'text-amber-300' : 'text-slate-300'}`}>{locked ? '🔒 Locked: touching a team does nothing. Press and hold the lock button to unlock.' : '👆 Press and hold the winning team for 1 second to record the result and start the next match.'}</p>
+        {s.courts.some((c) => c.match || s.config.manualStart) && !display && (
+          <p className={`mb-3 text-sm font-medium ${locked ? 'text-amber-300' : 'text-slate-300'}`}>{locked ? '🔒 Locked: touching a team does nothing. Press and hold the lock button to unlock.' : s.config.manualStart ? '👆 Press and hold the winning team for 1 second to record the result. Then tap Send to put the next players on that court.' : '👆 Press and hold the winning team for 1 second to record the result and start the next match.'}</p>
         )}
 
         <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -205,13 +222,15 @@ export default function Board({ s, onClose }: { s: Session; onClose: () => void 
               const barColor = !m ? 'bg-slate-700' : mins >= TIME_MARK_MIN ? 'bg-red-600' : mins >= 10 ? 'bg-amber-400' : 'bg-sky-500'
               return (
                 <section key={`${c.id}:${m ? m.startedAt : 'idle'}`} className="paddl-in court-new card-flat relative flex flex-col overflow-hidden !rounded-[22px] !border-white/15 !bg-[rgba(16,19,27,0.82)]">
-                  <div className="relative flex items-center justify-between border-b border-white/10 px-5 py-3">
+                  {/* The court name never breaks into lines of its own (min-w-0 + truncate for a very long one) and the badges and timer wrap onto a second row
+                      instead of running past the card: on a narrow screen three badges cut "Challenger" to "Challen" and pushed the timer outside the card. */}
+                  <div className="relative flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-white/10 px-5 py-3">
                     <span aria-hidden className="absolute inset-x-0 top-0 h-1.5 bg-white/10" />
                     <span aria-hidden title={m ? `${Math.floor(mins)} min on court` : undefined} className={`absolute top-0 left-0 h-1.5 transition-[width] duration-1000 ${barColor}`} style={{ width: `${pct}%` }} />
-                    <h2 className="flex items-center gap-2 text-2xl font-semibold tracking-tight sm:text-3xl"><PaddleBall size={30} glow={false} /> {c.name}</h2>
-                    <div className="flex items-center gap-2 text-sm font-medium text-slate-200">
-                      {c.tags?.map((t) => <span key={t} className="rounded-full border border-white/15 bg-white/10 px-2.5 py-1">{COURT_TAGS[t].emoji} {COURT_TAGS[t].label}</span>)}
-                      {m && <span className="tabular-nums">⏱ {elapsed(m.startedAt, now)}</span>}
+                    <h2 className="flex min-w-0 max-w-full items-center gap-2 text-2xl font-semibold tracking-tight sm:text-3xl"><span className="shrink-0"><PaddleBall size={30} glow={false} /></span> <span className="min-w-0 truncate whitespace-nowrap">{c.name}</span></h2>
+                    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 text-sm font-medium text-slate-200">
+                      {c.tags?.map((t) => <span key={t} className="rounded-full border border-white/15 bg-white/10 px-2.5 py-1 whitespace-nowrap">{COURT_TAGS[t].emoji} {COURT_TAGS[t].label}</span>)}
+                      {m && <span className="whitespace-nowrap tabular-nums">⏱ {elapsed(m.startedAt, now)}</span>}
                     </div>
                   </div>
                   {m ? (
@@ -236,6 +255,28 @@ export default function Board({ s, onClose }: { s: Session; onClose: () => void 
                       </button>
                       {call && <div className="flex items-center gap-2 rounded-2xl border border-amber-400/30 bg-amber-500/15 px-4 py-2 text-lg font-semibold text-amber-300"><Crown size={20} /> {call}</div>}
                       {riv && <div className="rounded-2xl border border-sky-500/30 bg-sky-500/15 px-4 py-2 text-base font-medium text-sky-300">{riv.text}</div>}
+                    </div>
+                  ) : s.config.manualStart ? (
+                    <div className="relative p-8 text-center text-xl text-slate-300">
+                      <CourtLines className="pointer-events-none absolute inset-0 m-auto w-4/5 text-white/10" />
+                      {upcoming[0]?.b && c.id === firstEmptyId ? (
+                        <div className="relative space-y-4">
+                          <p className="text-base font-medium tracking-[0.09em] text-slate-400 uppercase">Next to send</p>
+                          <p className="text-2xl font-semibold [overflow-wrap:anywhere]">{join(upcoming[0].a.map((id) => nameOf(s, id)))} <span className="text-slate-400">vs</span> {join(upcoming[0].b.map((id) => nameOf(s, id)))}</p>
+                        </div>
+                      ) : null}
+                      {upcoming[0]?.b ? (
+                        <button
+                          onClick={() => send(c.id)}
+                          aria-disabled={locked || undefined}
+                          aria-label={`Send ${s.config.format === 'doubles' ? '4 players' : s.config.format === 'teams' ? '2 teams' : '2 players'} to ${c.name}`}
+                          className={`btn-primary relative mt-5 !min-h-14 w-full text-lg ${locked ? 'opacity-50' : ''}`}
+                        >
+                          <Send size={22} /> Send {s.config.format === 'doubles' ? '4 players' : s.config.format === 'teams' ? '2 teams' : '2 players'} to this court
+                        </button>
+                      ) : (
+                        <span className="relative">⏳ Waiting for players</span>
+                      )}
                     </div>
                   ) : (
                     <div className="relative p-10 text-center text-xl text-slate-400">
@@ -269,7 +310,7 @@ export default function Board({ s, onClose }: { s: Session; onClose: () => void 
               ) : (
                 <ol className="space-y-3">
                   {upcoming.map((m, i) => {
-                    const t = etaText(eta.get(m.a[0]))
+                    const t = etaText(eta.get(m.a[0]), !!s.config.manualStart)
                     return (
                       <li key={i} className={`rounded-2xl border p-4 ${i === 0 ? 'border-accent/50 bg-accent/[0.12] ring-2 ring-accent/50' : 'border-white/10 bg-white/[0.05]'}`}>
                         <div className="mb-2 flex items-center justify-between text-[11px] font-medium tracking-[0.09em] text-slate-400">
@@ -313,7 +354,7 @@ export default function Board({ s, onClose }: { s: Session; onClose: () => void 
                 <h2 className="mb-3 text-[13px] font-medium tracking-[0.09em] text-slate-400">🕘 WAITING LINE</h2>
                 <div className="flex flex-wrap gap-2">
                   {waiting.map((u, i) => {
-                    const t = etaText(eta.get(u.ids[0]))
+                    const t = etaText(eta.get(u.ids[0]), !!s.config.manualStart)
                     const w = waitText(groupWaitMs(s, u.ids, now))
                     return (
                       <span key={u.key} className={`max-w-full rounded-full border px-4 py-2 text-lg font-medium shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] [overflow-wrap:anywhere] ${longest?.index === i ? 'border-accent/70 bg-accent/10' : 'border-white/15 bg-white/[0.06]'}`}>
@@ -340,7 +381,7 @@ export default function Board({ s, onClose }: { s: Session; onClose: () => void 
         <div key={toast.id} role="status" className="paddl-in fixed inset-x-4 bottom-4 z-[70] mx-auto flex max-w-xl items-center gap-3 rounded-2xl border border-accent/40 bg-[#141620] px-4 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_0_40px_-10px_rgba(247,198,21,0.55)]">
           <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent text-accent-ink"><Check size={18} /></span>
           <span className="min-w-0 flex-1 text-base font-semibold [overflow-wrap:anywhere]">🏆 {toast.text}</span>
-          <button onClick={doUndo} className="btn-toast !min-h-10 shrink-0 !px-4"><Undo2 size={16} /> Undo</button>
+          <button onClick={undoResult} className="btn-toast !min-h-10 shrink-0 !px-4"><Undo2 size={16} /> Undo</button>
         </div>
       )}
     </div>

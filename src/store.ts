@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import type { Session } from './engine/types'
 import { makeBackup, mergeBackup, sessionProblem, type Backup } from './lib/backup'
+import { nameKey } from './lib/names'
 
 export interface RosterEntry {
   name: string
@@ -189,7 +190,7 @@ export function addSession(s: Session) {
   changes++
   const roster = [...data.roster]
   for (const p of s.players) {
-    const i = roster.findIndex((r) => r.name.toLowerCase() === p.name.toLowerCase())
+    const i = roster.findIndex((r) => nameKey(r.name) === nameKey(p.name))
     if (i >= 0) roster.splice(i, 1)
     roster.unshift({ name: p.name, level: p.level })
   }

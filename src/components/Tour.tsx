@@ -24,7 +24,7 @@ export function markTourSeen() {
 const STEPS: { emoji: string; title: string; text: string; scene: 'start' | 'games' | 'players' | 'free' | 'logo' }[] = [
   { emoji: '👋', title: 'Welcome to Paddl', text: 'Run fair pickleball open play from your phone. No sign-up, and it works with no signal.', scene: 'logo' },
   { emoji: '👥', title: 'Add players, pick a mode', text: 'Paste your list of names, choose your courts and a mode. Fair rotation is the easy default.', scene: 'players' },
-  { emoji: '🏆', title: 'Tap the winner. That is it.', text: 'When a game ends, tap the button for the winning team. The next match starts by itself.', scene: 'games' },
+  { emoji: '🏆', title: 'Tap the winner. That is it.', text: 'When a game ends, tap the button for the winning team. The next match starts by itself (or tap Send, if you chose to send each game yourself).', scene: 'games' },
   { emoji: '📺', title: 'Show the Board', text: 'Put the Board on a tablet or TV so everyone sees who is on deck. You can tap winners there too.', scene: 'free' },
   { emoji: '📸', title: 'End with a recap', text: 'Tap End for standings, games played, history and pictures to share in the group chat.', scene: 'start' },
 ]

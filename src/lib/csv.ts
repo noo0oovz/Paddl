@@ -1,5 +1,17 @@
 import type { Session } from '../engine/types'
 import { nameOf, placesOf, standings, tieSizes } from '../engine/stats'
+import { distinctGames } from '../engine/ranking'
+
+/**
+ * The host's own calendar day as 2026-12-05. toISOString() gives the UTC day, which is a different day for hours around midnight (06:30 in Manila is still yesterday in UTC).
+ * `offsetMinutes` is the host's distance from UTC the way Date.getTimezoneOffset() reports it (minutes to ADD to local time to get UTC: Manila is -480, Los Angeles 480);
+ * it defaults to this device's own, and is a parameter so the behaviour can be tested for any time zone whatever zone the test machine is in.
+ */
+export function localIsoDate(ms: number, offsetMinutes: number = new Date(ms).getTimezoneOffset()): string {
+  const d = new Date(ms - offsetMinutes * 60000) // shift to local time, then read it as if it were UTC
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())}`
+}
 
 /**
  * One CSV cell. Quotes are doubled and the cell is wrapped when it holds a comma, quote or line break. A cell that
@@ -22,7 +34,9 @@ export function resultsCsv(s: Session): string {
   const out: string[] = []
   const teams = s.config.format === 'teams'
   out.push(row([s.name]))
-  out.push(row([new Date(s.createdAt).toISOString().slice(0, 10), `${s.matches.length} games`, `${s.players.length} players`]))
+  // one game per id everywhere: the standings and summary already count a game stored twice once, so the header and the Games block must too
+  const games = distinctGames(s.matches)
+  out.push(row([localIsoDate(s.createdAt), `${games.length} games`, `${s.players.length} players`]))
   out.push('')
   out.push(row(['Standings']))
   out.push(row(['Rank', teams ? 'Team' : 'Player', 'Wins', 'Losses', 'Win %', 'Points for', 'Points against', 'Difference', 'Games', 'Minutes on court']))
@@ -37,7 +51,7 @@ export function resultsCsv(s: Session): string {
   out.push('')
   out.push(row(['Games']))
   out.push(row(['Game', 'Court', 'Team A', 'Team B', 'Score A', 'Score B', 'Winner', 'Minutes']))
-  for (const m of [...s.matches].sort((a, b) => a.seq - b.seq)) {
+  for (const m of [...games].sort((a, b) => a.seq - b.seq)) {
     const a = m.a.map((id) => nameOf(s, id)).join(' & ')
     const b = m.b.map((id) => nameOf(s, id)).join(' & ')
     out.push(row([m.seq, m.court, a, b, m.scoreA, m.scoreB, m.winner === 'a' ? a : m.winner === 'b' ? b : 'No contest', mins(m.ms)]))

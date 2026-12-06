@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { ArrowDownToLine, Megaphone, Settings2, Trash2, ArrowUpToLine, Ban, Clock, Crown, LogIn, LogOut, Moon, Monitor, Plus, Repeat2, Shuffle, Trophy, Undo2, UserPlus, Users, Volume2, VolumeX } from 'lucide-react'
+import { ArrowDownToLine, Megaphone, Send, Settings2, Trash2, ArrowUpToLine, Ban, Clock, Crown, LogIn, LogOut, Moon, Monitor, Plus, Repeat2, Shuffle, Trophy, Undo2, UserPlus, Users, Volume2, VolumeX } from 'lucide-react'
 import { COURT_TAGS, type Court, type CourtTag, type Session } from '../engine/types'
 import { previewQueue, waitingUnits, unitsNeeded } from '../engine/queue'
 import { countMatches, playedOf, nameOf } from '../engine/stats'
@@ -10,7 +10,7 @@ import { useConfirm } from './Confirm'
 import { MatchTeams, PlayerRow, ScreenTitle, TeamPanel, VsMark } from './TeamPanel'
 import {
   addCourt, addPlayer, addTeam, cancelMatch, clearPriority, finishMatch, playNext, pullOut, remixCourt, remixNext, renamePlayer, sendBack, planCourtRemoval, removeCourt, MAX_COURTS, setLevel,
-  setStatus, substitute, swapOutOfNext, toggleCourtTag, nameTaken, isKing, type Result,
+  setStatus, substitute, swapOutOfNext, toggleCourtTag, nameTaken, nameKey, norm, isKing, courtsReadyToStart, startAllEmptyCourts, startCourtById, type Result,
 } from '../engine/session'
 import { validateScore } from '../engine/validate'
 import { changeCount, undoIfUnchanged, updateActive } from '../store'
@@ -116,6 +116,28 @@ export default function Live({ s }: { s: Session }) {
   const eta = queueEta(s, now)
   const resting = s.players.filter((p) => p.status === 'resting')
   const freeCourts = s.courts.filter((c) => !c.match).length
+  const manual = !!s.config.manualStart
+  // With manual start, the players of the game that Send would start next are shown in the "Next to send" box on the empty court, so their chips in the waiting line
+  // do not each repeat "ready to send" (four chips with the same words said nothing).
+  const readyNow = new Set(manual && nextUp ? [...nextUp.a, ...(nextUp.b ?? [])] : [])
+  const firstEmpty = s.courts.find((c) => !c.match)
+
+  /** Manual start: send the next players to ONE court. Focus moves to the new game's win button so a keyboard or screen-reader user lands on it. */
+  function send(courtId: string) {
+    if (!updateActive((x) => startCourtById(x, courtId))) { flash('Not enough players are free to start a game here yet.'); return }
+    buzz('win')
+    refocusCourt = courtId
+  }
+  /** Manual start: send players to EVERY empty court, in order, each drawn from whoever is still free. */
+  function sendAll() {
+    const started = courtsReadyToStart(s)
+    if (!updateActive((x) => startAllEmptyCourts(x))) { flash('Not enough players are free to start a game yet.'); return }
+    buzz('win')
+    if (started < freeCourts) flash(`${started} of the ${freeCourts} empty courts started. The others need more players to be free.`)
+  }
+  // How many of the empty courts a "send to all" would really start right now. Asked of the engine (the same draw, on a copy), not worked out from the number of
+  // waiting players: a Fixed team is two players but one unit, so that sum said "all 4 empty courts" when only 2 could start.
+  const readyCourts = manual ? courtsReadyToStart(s) : 0
 
   const court = s.courts.find((c) => c.id === scoring)
 
@@ -128,7 +150,7 @@ export default function Live({ s }: { s: Session }) {
       <ScreenTitle
         className="mb-4"
         title={s.name}
-        sub={<>{s.matches.length} {s.matches.length === 1 ? 'game' : 'games'} played · {s.players.filter((p) => p.status === 'active').length} playing</>}
+        sub={<>{s.matches.length} {s.matches.length === 1 ? 'game' : 'games'} played · {manual ? `${s.courts.reduce((n, c) => n + (c.match ? c.match.a.length + c.match.b.length : 0), 0)} on court · ${waitingPlayers} waiting` : `${s.players.filter((p) => p.status === 'active').length} playing`}</>}
       />
       <div className="mb-3 flex flex-wrap items-center justify-end gap-x-2 gap-y-2">
         <div className="flex flex-wrap gap-2">
@@ -152,7 +174,7 @@ export default function Live({ s }: { s: Session }) {
           <span className="shrink-0 text-xs font-extrabold tracking-wide text-brand uppercase">Up next</span>
           <span className="line-clamp-2 min-w-0 flex-1 leading-snug font-medium [overflow-wrap:anywhere]">
             {join(nextUp.a.map((id) => nameOf(s, id)))}{nextUp.b ? ` vs ${join(nextUp.b.map((id) => nameOf(s, id)))}` : ' challenge the winners'}
-            {etaText(eta.get(nextUp.a[0])) && <span className="block text-xs font-normal text-slate-500 dark:text-slate-400">{etaText(eta.get(nextUp.a[0]))}</span>}
+            {etaText(eta.get(nextUp.a[0]), manual) && <span className="block text-xs font-normal text-slate-500 dark:text-slate-400">{etaText(eta.get(nextUp.a[0]), manual)}</span>}
           </span>
         </button>
       )}
@@ -178,16 +200,26 @@ export default function Live({ s }: { s: Session }) {
               {note}
             </div>
           )}
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-[repeat(2,minmax(0,1fr))]">
+          {/* Two courts side by side only where each card gets enough room for names: a phone in landscape (640 to 767, no sidebar), or a screen wide enough for
+              the 240px sidebar AND the 340px waiting column with room for an 11-letter name on one line (1340 and up, measured: at 1280 "Bartholomew" still broke). In between (768 to 1339) the sidebar and the waiting column left each card about 190px
+              and names broke letter by letter ("An/a"), so there it is one column. The ranges do not overlap on purpose: Tailwind writes its rules in its own
+              order, not the order they appear here, so overlapping ones (md: one column over sm: two) were won by whichever landed last in the file. */}
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 min-[640px]:max-[767px]:grid-cols-[repeat(2,minmax(0,1fr))] min-[1340px]:grid-cols-[repeat(2,minmax(0,1fr))]">
             {s.courts.map((c) => (
-              <CourtCard key={`${c.id}:${c.match ? c.match.startedAt : 'idle'}`} s={s} c={c} now={now} speaking={speakingId === c.id} onAnnounce={(text) => announce(c.id, text)} onWin={(side, gid) => { if (!c.match || !gameIsArmed(c.match.startedAt)) return; const ids = side === 'a' ? c.match?.a : c.match?.b; if (updateActive((x) => finishMatch(x, c.id, { winner: side, scoreA: null, scoreB: null, expect: gid }))) { buzz('win'); refocusCourt = c.id; showWon(`${join((ids ?? []).map((id) => nameOf(s, id)))} won on ${c.name}`) } }} onScore={() => setScoring(c.id)} onTags={() => setTagFor(c.id)} onSub={(id) => setSubFor({ court: c.id, id })} onRemix={() => remix((x) => remixCourt(x, c.id), c.name)} />
+              <CourtCard key={`${c.id}:${c.match ? c.match.startedAt : 'idle'}`} s={s} c={c} now={now} speaking={speakingId === c.id} sendNext={c.id === firstEmpty?.id ? nextUp : undefined} canSend={!!nextUp && !!nextUp.b} onSend={() => send(c.id)} onAnnounce={(text) => announce(c.id, text)} onWin={(side, gid) => { if (!c.match || !gameIsArmed(c.match.startedAt)) return; const ids = side === 'a' ? c.match?.a : c.match?.b; if (updateActive((x) => finishMatch(x, c.id, { winner: side, scoreA: null, scoreB: null, expect: gid }))) { buzz('win'); refocusCourt = c.id; showWon(`${join((ids ?? []).map((id) => nameOf(s, id)))} won on ${c.name}`) } }} onScore={() => setScoring(c.id)} onTags={() => setTagFor(c.id)} onSub={(id) => setSubFor({ court: c.id, id })} onRemix={() => remix((x) => remixCourt(x, c.id), c.name)} />
             ))}
           </div>
           <div className="flex flex-wrap items-center justify-center gap-3 text-sm">
             <span className="text-slate-500">{s.courts.length} {s.courts.length === 1 ? 'court' : 'courts'}</span>
-            <button className="btn-soft hit !min-h-10" onClick={() => { updateActive((x) => addCourt(x)); flash('Court added. It fills from the queue straight away.') }} disabled={s.courts.length >= MAX_COURTS}>
+            <button className="btn-soft hit !min-h-10" onClick={() => { updateActive((x) => addCourt(x)); flash(manual ? 'Court added. Send players to it when you are ready.' : 'Court added. It fills from the queue straight away.') }} disabled={s.courts.length >= MAX_COURTS}>
               <Plus size={16} /> Add court
             </button>
+            {manual && readyCourts >= 2 && (
+              // "all" only when every empty court can be started; with fewer players than courts it says how many will be, so the button never promises more than it does
+              <button className="btn-primary hit !min-h-10" onClick={sendAll} aria-label={readyCourts === freeCourts ? `Send players to all ${readyCourts} empty courts` : `Send players to ${readyCourts} of the ${freeCourts} empty courts`}>
+                <Send size={16} /> {readyCourts === freeCourts ? `Send to all ${readyCourts} empty courts` : `Send to ${readyCourts} of the ${freeCourts} empty courts`}
+              </button>
+            )}
             {showHints && <span className="text-xs text-slate-500 dark:text-slate-400">To remove one, tap its <Settings2 size={12} className="inline" /> icon.</span>}
           </div>
           <NextMatch speaking={speakingId === 'next'} onAnnounce={(text) => announce('next', text)} hints={showHints} s={s} eta={eta} upcoming={upcoming} freeCourts={freeCourts} waiting={waiting.length} need={need} onPick={setWaitFor} onSwap={swapNext} onRemix={() => remix(remixNext, 'Next match')} />
@@ -205,14 +237,18 @@ export default function Live({ s }: { s: Session }) {
             {waiting.length > 0 && (
               <div>
                 <div className="mb-1.5 text-xs font-semibold text-slate-500">Games played · how long waited · when up (tap a name to move)</div>
+                {/* The name and the games played stay in one piece (a name may wrap between words, never inside one); only the wait time and the estimate drop to a
+                    second line when the chip is narrow. As loose flex items the name itself used to break letter by letter ("Un/a") beside a 340px column. */}
                 <div className="flex flex-wrap gap-x-1.5 gap-y-3">
                   {waiting.map((u, i) => (
-                    <button key={u.key} onClick={() => setWaitFor(u.ids[0])} className={`chip ${longest?.index === i ? 'ring-2 ring-accent/70' : ''} ${u.ids.some((id) => onDeckNow.has(id)) ? 'chip-called' : ''}`} title={longest?.index === i ? 'Has waited the longest' : undefined}>
-                      {u.pri < 0 && <span title="Playing next">⏭ </span>}
-                      {u.pri > 0 && <span title="Sent to back">⏬ </span>}
-                      {u.ids.map((id) => nameOf(s, id)).join(' & ')} <span className="text-slate-400">· {s.players.filter((p) => u.ids.includes(p.id)).reduce((n, p) => Math.max(n, playedOf(p, counts)), 0)}</span>
-                      {waitText(groupWaitMs(s, u.ids, now)) && <span className="ml-1 text-xs font-normal text-slate-500 dark:text-slate-400">{waitText(groupWaitMs(s, u.ids, now))}</span>}
-                      {etaText(eta.get(u.ids[0])) && <span className="ml-1 text-xs font-normal text-green-700 dark:text-green-400">{etaText(eta.get(u.ids[0]))}</span>}
+                    <button key={u.key} onClick={() => setWaitFor(u.ids[0])} className={`chip max-w-full !flex-wrap !justify-start gap-x-1 ${longest?.index === i ? 'ring-2 ring-accent/70' : ''} ${u.ids.some((id) => onDeckNow.has(id)) ? 'chip-called' : ''}`} title={longest?.index === i ? 'Has waited the longest' : undefined}>
+                      <span className="min-w-0 [overflow-wrap:break-word]">
+                        {u.pri < 0 && <span title="Playing next">⏭ </span>}
+                        {u.pri > 0 && <span title="Sent to back">⏬ </span>}
+                        {u.ids.map((id) => nameOf(s, id)).join(' & ')} <span className="text-slate-400 whitespace-nowrap">· {s.players.filter((p) => u.ids.includes(p.id)).reduce((n, p) => Math.max(n, playedOf(p, counts)), 0)}</span>
+                      </span>
+                      {waitText(groupWaitMs(s, u.ids, now)) && <span className="text-xs font-normal whitespace-nowrap text-slate-500 dark:text-slate-400">{waitText(groupWaitMs(s, u.ids, now))}</span>}
+                      {(!manual || !readyNow.has(u.ids[0])) && etaText(eta.get(u.ids[0]), manual) && <span className="text-xs font-normal whitespace-nowrap text-green-700 dark:text-green-400">{etaText(eta.get(u.ids[0]), manual)}</span>}
                     </button>
                   ))}
                 </div>
@@ -261,7 +297,7 @@ function RenameSheet({ s, id, onClose }: { s: Session; id: string; onClose: () =
   const input = useRef<HTMLInputElement>(null)
   useEffect(() => { input.current?.select() }, [])
   if (!p) return null
-  const clean = text.trim().replace(/\s+/g, ' ')
+  const clean = norm(text)
   const same = clean === p.name
   const taken = !same && !!clean && nameTaken(s, clean, p.id)
   const problem = !clean ? 'A name cannot be empty.' : taken ? `${clean} is already in this session.` : null
@@ -288,8 +324,18 @@ function RenameSheet({ s, id, onClose }: { s: Session; id: string; onClose: () =
 /** After a result is recorded the court is redrawn as a new card, which drops the focus a keyboard or screen-reader user had. */
 let refocusCourt: string | null = null
 
-function CourtCard({ s, c, now, speaking, onAnnounce, onScore, onSub, onRemix, onWin, onTags }: { s: Session; c: Court; now: number; speaking: boolean; onAnnounce: (text: string) => void; onScore: () => void; onSub: (id: string) => void; onRemix: () => void; onWin: (side: 'a' | 'b', gid: number | undefined) => void; onTags: () => void }) {
+type Preview = ReturnType<typeof previewQueue>[number]
+
+/** The words on a Send button: four players in doubles, two in singles, two teams in Fixed teams. */
+function sendWords(format: Session['config']['format']): { text: string; count: string; need: string } {
+  if (format === 'singles') return { text: 'Send 2 players to this court', count: '2 players', need: '2 players' }
+  if (format === 'teams') return { text: 'Send 2 teams to this court', count: '2 teams', need: '2 teams' }
+  return { text: 'Send 4 players to this court', count: '4 players', need: '4 players' }
+}
+
+function CourtCard({ s, c, now, speaking, sendNext, canSend, onSend, onAnnounce, onScore, onSub, onRemix, onWin, onTags }: { s: Session; c: Court; now: number; speaking: boolean; sendNext: Preview | undefined; canSend: boolean; onSend: () => void; onAnnounce: (text: string) => void; onScore: () => void; onSub: (id: string) => void; onRemix: () => void; onWin: (side: 'a' | 'b', gid: number | undefined) => void; onTags: () => void }) {
   const m = c.match
+  const sendLabel = sendWords(s.config.format)
   const winners = isKing(s, c)
   const call = streakCall(s, c.id)
   const riv = m ? rivalryFor(s, m.a, m.b) : null
@@ -303,7 +349,8 @@ function CourtCard({ s, c, now, speaking, onAnnounce, onScore, onSub, onRemix, o
     if (refocusCourt !== c.id) return
     refocusCourt = null
     if (document.activeElement && document.activeElement !== document.body) return
-    const el = card.current?.querySelector<HTMLElement>('button[aria-label$=" won"]') ?? card.current
+    // after a result the card is empty again in manual mode: focus goes to its Send button; otherwise to the win button of the new game
+    const el = card.current?.querySelector<HTMLElement>('button[aria-label$=" won"], button[data-send]') ?? card.current
     el?.focus({ preventScroll: true })
   }, [c.id])
   return (
@@ -364,6 +411,28 @@ function CourtCard({ s, c, now, speaking, onAnnounce, onScore, onSub, onRemix, o
               <Shuffle size={16} /> Reshuffle
             </button>
           </div>
+        </div>
+      ) : s.config.manualStart ? (
+        // Manual start: the court stays empty until the host sends the next players. Only the FIRST empty court shows who would go (sendNext): that is exactly what
+        // its Send starts. A second empty court is drawn from whoever is left AFTER the first is sent, so it is not shown a list that would then change.
+        <div className="p-4 text-center text-sm text-slate-500 dark:text-slate-400">
+          {canSend ? (
+            <>
+              {sendNext && (
+                <>
+                  <p className="mb-1 text-xs font-medium tracking-[0.09em] uppercase">Next to send</p>
+                  <p className="mb-3 [overflow-wrap:anywhere] font-semibold text-slate-800 dark:text-slate-100">
+                    {join(sendNext.a.map((id) => nameOf(s, id)))} <span className="font-normal text-slate-500 dark:text-slate-400">vs</span> {join((sendNext.b ?? []).map((id) => nameOf(s, id)))}
+                  </p>
+                </>
+              )}
+              <button data-send className="btn-primary !min-h-12 w-full" onClick={onSend} aria-label={`Send ${sendLabel.count} to ${c.name}`}>
+                <Send size={18} className="shrink-0" /> {sendLabel.text}
+              </button>
+            </>
+          ) : (
+            <p>Waiting for {sendLabel.need} to be free. Then send them here.</p>
+          )}
         </div>
       ) : (
         <div className="p-6 text-center text-sm text-slate-500 dark:text-slate-400">
@@ -524,8 +593,8 @@ function AddPlayerSheet({ s, onClose }: { s: Session; onClose: () => void }) {
   const [level, setLevelState] = useState(3.5)
   const [joined, setJoined] = useState<{ id: string; label: string }[]>([])
   const teams = s.config.format === 'teams'
-  const dupe = !!name.trim() && (nameTaken(s, name) || (teams && (nameTaken(s, name2) || name.trim().toLowerCase() === name2.trim().toLowerCase())))
-  const ready = teams ? !!name.trim() && !!name2.trim() : !!name.trim()
+  const dupe = !!norm(name) && (nameTaken(s, name) || (teams && (nameTaken(s, name2) || nameKey(name) === nameKey(name2))))
+  const ready = teams ? !!norm(name) && !!norm(name2) : !!norm(name)
   const now = useNow()
   const eta = queueEta(s, now)
   const first = useRef<HTMLInputElement>(null)
@@ -536,7 +605,7 @@ function AddPlayerSheet({ s, onClose }: { s: Session; onClose: () => void }) {
     const before = new Set(s.players.map((p) => p.id))
     const changed = updateActive((x) => (teams ? addTeam(x, { name, level }, { name: name2, level }) : addPlayer(x, name, level)))
     if (!changed) return
-    setJoined((j) => [...j, { id: 'pending:' + (teams ? name.trim() + ' & ' + name2.trim() : name.trim()), label: teams ? name.trim() + ' & ' + name2.trim() : name.trim() }])
+    setJoined((j) => [...j, { id: 'pending:' + (teams ? norm(name) + ' & ' + norm(name2) : norm(name)), label: teams ? norm(name) + ' & ' + norm(name2) : norm(name) }])
     void before
     setName('')
     setName2('')
@@ -545,10 +614,10 @@ function AddPlayerSheet({ s, onClose }: { s: Session; onClose: () => void }) {
 
   // Where each person who just joined is in the line right now (it changes as games finish).
   function status(label: string): string {
-    const ids = label.split(' & ').map((n) => s.players.find((p) => p.name.toLowerCase() === n.trim().toLowerCase())?.id).filter(Boolean) as string[]
+    const ids = label.split(' & ').map((n) => s.players.find((p) => nameKey(p.name) === nameKey(n))?.id).filter(Boolean) as string[]
     if (!ids.length) return ''
     if (s.courts.some((c) => c.match && ids.some((id) => [...c.match!.a, ...c.match!.b].includes(id)))) return 'playing now'
-    const t = etaText(eta.get(ids[0]))
+    const t = etaText(eta.get(ids[0]), !!s.config.manualStart)
     return t ? t : 'in the waiting line'
   }
 
@@ -594,8 +663,8 @@ function PeopleSheet({ s, onClose }: { s: Session; onClose: () => void }) {
   const [name, setName] = useState('')
   const [name2, setName2] = useState('')
   const teams = s.config.format === 'teams'
-  const dupe = nameTaken(s, name) || (teams && (nameTaken(s, name2) || name.trim().toLowerCase() === name2.trim().toLowerCase()))
-  const ready = teams ? name.trim() && name2.trim() : name.trim()
+  const dupe = !!norm(name) && (nameTaken(s, name) || (teams && (nameTaken(s, name2) || nameKey(name) === nameKey(name2))))
+  const ready = teams ? !!norm(name) && !!norm(name2) : !!norm(name)
   const counts = countMatches(s.matches)
   const onCourt = new Set(s.courts.flatMap((c) => (c.match ? [...c.match.a, ...c.match.b] : [])))
 
@@ -678,7 +747,7 @@ function NextMatch({ s, eta, upcoming, freeCourts, waiting, need, onPick, onSwap
       <div className="mb-2 flex items-center justify-between">
         <h2 className="text-[11px] font-medium tracking-[0.09em] text-green-700 uppercase dark:text-accent">{s.config.mode === 'mystery' ? 'Next match (a surprise: teams are re-mixed when it starts)' : 'Next match'}</h2>
         <div className="flex items-center gap-2">
-          <span className="hidden text-xs text-slate-500 sm:inline">{freeCourts ? 'starting on a free court' : 'when a court frees up'}</span>
+          <span className="hidden text-xs text-slate-500 sm:inline">{s.config.manualStart ? (freeCourts ? 'send it to a free court' : 'when you send it') : freeCourts ? 'starting on a free court' : 'when a court frees up'}</span>
           {next && (
             <button className="btn-soft hit !min-h-9 !px-3" onClick={onRemix} title="Redraw the next match: different partners and opponents from the people already waiting" aria-label="Redraw next match">
               <Shuffle size={16} /> Redraw next
@@ -718,7 +787,7 @@ function NextMatch({ s, eta, upcoming, freeCourts, waiting, need, onPick, onSwap
       )}
       {next?.b && (() => {
         const riv = rivalryFor(s, next.a, next.b)
-        const t = etaIn(eta.get(next.a[0]))
+        const t = etaIn(eta.get(next.a[0]), !!s.config.manualStart)
         return (
           <>
             {t && !freeCourts && <p className="mt-2 text-sm font-semibold text-green-700 dark:text-green-400">⏱ Up in {t}</p>}

@@ -4,7 +4,7 @@ import type { Session } from '../engine/types'
 import { PaddleBall } from './art'
 import { placeLabels } from './Standings'
 import { nameOf, ordinal, playerStandings, podiumOf, standings, summarize, tieNote, tieReasons, type PlayerStat } from '../engine/stats'
-import { join } from '../lib/util'
+import { join, winnerFirstScore } from '../lib/util'
 import { isScoredSession } from '../engine/ranking'
 import { awardsByName, highlightsNotInAwards } from '../engine/insights'
 
@@ -241,7 +241,7 @@ export function Highlights({ s }: { s: Session }) {
   const items: { icon: React.ReactNode; label: string; value: string; sub: string }[] = []
   // Only what the awards above do not already say: Best duo repeated Dynamic Duo, and Hot streak repeated On Fire.
   for (const h of highlightsNotInAwards(s)) items.push({ icon: h.key === 'duo' ? <Crown size={16} /> : <Flame size={16} />, label: h.label, value: h.value, sub: h.sub })
-  if (sum.biggestWin) items.push({ icon: <Trophy size={16} />, label: 'Biggest win', value: `${sum.biggestWin.scoreA}–${sum.biggestWin.scoreB}`, sub: join((sum.biggestWin.winner === 'a' ? sum.biggestWin.a : sum.biggestWin.b).map((id) => nameOf(s, id))) })
+  if (sum.biggestWin) items.push({ icon: <Trophy size={16} />, label: 'Biggest win', value: winnerFirstScore(sum.biggestWin), sub: join((sum.biggestWin.winner === 'a' ? sum.biggestWin.a : sum.biggestWin.b).map((id) => nameOf(s, id))) })
   if (!items.length) return null
   return (
     <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-3">

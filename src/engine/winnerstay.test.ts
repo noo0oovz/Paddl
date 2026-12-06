@@ -68,6 +68,7 @@ describe('Winners stay: a loser does not jump ahead of players who have waited l
 })
 
 import { streakCall, streakHolders } from './insights'
+// (the import above is used by the tests below and by the random reshuffle check)
 
 describe('Winners stay, split the winners: the streak names the players who actually carry it', () => {
   function splitNight(games: number) {
@@ -106,6 +107,69 @@ describe('Winners stay, split the winners: the streak names the players who actu
       const holds = (m.streaks?.[id] ?? 0) === m.streak
       expect(call!.includes(name), `${name} ${holds ? 'holds' : 'does not hold'} the streak`).toBe(holds)
     }
+  })
+  // Reshuffling a court that is being held used to drop the per-player streaks: the fallback in finishMatch then gave the NEWCOMER paired with the
+  // winner the winner's whole run, so they were announced, crowned and sent off the court for wins they never had.
+  it('a reshuffle on a held court keeps every player on their OWN streak', () => {
+    let s: Session = S.createSession('t', { courts: 1, mode: 'winners', maxStreak: 3, winnersSplit: true }, Array.from({ length: 12 }, (_, i) => ({ name: 'P' + i })))
+    // an independent recount of each player's current run of wins from the recorded games
+    const run = (id: string) => {
+      let n = 0
+      for (const m of s.matches) {
+        const side = m.a.includes(id) ? 'a' : m.b.includes(id) ? 'b' : null
+        if (side) n = m.winner === side ? n + 1 : 0
+      }
+      return n
+    }
+    s = S.finishMatch(s, s.courts[0].id, { winner: 'a', scoreA: null, scoreB: null })
+    let reshuffled = 0
+    for (let g = 0; g < 6; g++) {
+      const before = s.courts[0].match!
+      const r = S.remixCourt(s, s.courts[0].id)
+      if (r !== s) reshuffled++
+      s = r
+      const m = s.courts[0].match!
+      // every player credited with a streak on the court really has that run (never more)
+      for (const id of m.a) expect(m.streaks?.[id] ?? 0, `streak of ${id} before game ${g + 2}`).toBe(run(id))
+      void before
+      s = S.finishMatch(s, s.courts[0].id, { winner: 'a', scoreA: null, scoreB: null })
+      const rec = s.matches[s.matches.length - 1]
+      // the streak recorded on the game is the best real run among the winners, after counting this win
+      expect(rec.streak ?? 0, `recorded streak of game ${g + 2}`).toBe(Math.max(...rec.a.map((id) => run(id))))
+    }
+    expect(reshuffled, 'the reshuffle must really have happened').toBeGreaterThan(0)
+  })
+  // The court's streak is a number about the whole court, and the announcement names the holders on side A. After a reshuffle (or a split that puts the longest run
+  // on side B) the kept players must never be named or crowned for a run that is not theirs ("2-game win streak: P4 & P12" with P4 on 1 and P12 on 0).
+  it('over many random split nights with reshuffles, every recorded run is real and nobody is named for a run they do not have', () => {
+    let checked = 0
+    for (let seed = 1; seed <= 300; seed++) {
+      let x = seed * 2654435761 >>> 0
+      const rnd = () => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x / 4294967296 }
+      let s: Session = S.createSession('t', { courts: 2, mode: 'winners', maxStreak: 99, winnersSplit: true }, Array.from({ length: 10 }, (_, i) => ({ name: 'P' + i })))
+      const run = (id: string) => { let n = 0; for (const m of s.matches) { const side = m.a.includes(id) ? 'a' : m.b.includes(id) ? 'b' : null; if (side) n = m.winner === side ? n + 1 : 0 } return n }
+      for (let step = 0; step < 14; step++) {
+        const court = s.courts[Math.floor(rnd() * s.courts.length)]
+        if (!court.match) continue
+        if (rnd() < 0.45) s = S.remixCourt(s, court.id)
+        else s = S.finishMatch(s, court.id, { winner: rnd() < 0.5 ? 'a' : 'b', scoreA: null, scoreB: null })
+        for (const c of s.courts) {
+          const m = c.match
+          if (!m || !m.streaks) continue
+          // A recorded run is never INVENTED: it is never higher than the player's real run. (A run built on another court is not carried here: the record is per
+          // court, so it can be lower than the real run, and that is a known limit of the model, not something a reshuffle may make worse.)
+          for (const id of [...m.a, ...m.b]) if (m.streaks[id] !== undefined) expect(m.streaks[id], `seed ${seed} step ${step}: run of ${id}`).toBeLessThanOrEqual(run(id))
+          // Nobody is NAMED for a run they do not have: a named holder's own recorded run equals the court's number, whenever any player on side A has one
+          const named = streakHolders(m)
+          const recorded = m.a.filter((id) => (m.streaks![id] ?? 0) === m.streak)
+          if (recorded.length) expect([...named].sort(), `seed ${seed} step ${step}: holders`).toEqual([...recorded].sort())
+          // and the court's number is never higher than the best recorded run on the court
+          expect(m.streak, `seed ${seed} step ${step}: court streak`).toBeLessThanOrEqual(Math.max(0, ...[...m.a, ...m.b].map((id) => m.streaks![id] ?? 0)))
+          checked++
+        }
+      }
+    }
+    expect(checked, 'the check must really have run on many held courts').toBeGreaterThan(200)
   })
   it('plain Winners stay (no split) still names both winners', () => {
     let s: Session = S.createSession('t', { courts: 1, mode: 'winners', maxStreak: 4 }, Array.from({ length: 8 }, (_, i) => ({ name: 'P' + (i + 1) })))

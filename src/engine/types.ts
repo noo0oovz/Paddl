@@ -24,6 +24,12 @@ export interface Config {
   /** Most games one person plays back to back before someone who has waited goes first (0 = no limit). Missing on sessions saved before this rule, which behave as no limit. */
   maxInRow?: number
   breakReturn?: 'keep' | 'back' // coming back from a break: keep earned place in line, or rejoin at the back
+  /**
+   * The host sends each game to its court by hand. Courts start empty, a finished court is emptied (its players go back to the waiting pool) and stays empty until
+   * the host sends the next four, so when SEVERAL courts are waiting the whole pool can be mixed instead of the same foursome refilling its own court.
+   * Missing on sessions saved before this option, which fill by themselves as always. Not used with Winners stay.
+   */
+  manualStart?: boolean
 }
 
 export interface Player {

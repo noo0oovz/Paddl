@@ -3,6 +3,7 @@ import {
 } from './types'
 import { busyIds, lineKey, matchSig, previewQueue, proposeChallengers, proposeMatch, splitWinners, unitsNeeded, waitingUnits } from './queue'
 import { countMatches, gamesOf, medianGames } from './stats'
+import { nameKey, norm } from '../lib/names'
 
 /** Games a returning player may still be owed beyond the group median. 0: they come back level with the group, never ahead. */
 export const BREAK_GRACE = 0
@@ -10,11 +11,12 @@ export const MIN_LEVEL = 2
 export const MAX_LEVEL = 5.5
 
 const clone = <T,>(x: T): T => structuredClone(x)
-const norm = (n: string) => n.trim().replace(/\s+/g, ' ')
-const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
+// How a name is cleaned and compared lives in lib/names.ts (no imports there, so the store and the backup code can use it too).
+export { norm, nameKey }
+const same = (a: string, b: string) => nameKey(a) === nameKey(b)
 
 export function nameTaken(s: Session, name: string, exceptId?: string): boolean {
-  return s.players.some((p) => p.id !== exceptId && same(p.name, norm(name)))
+  return s.players.some((p) => p.id !== exceptId && same(p.name, name))
 }
 
 function newId(s: Session, prefix: string): string {
@@ -106,10 +108,21 @@ export function toggleCourtTag(s: Session, courtId: string, tag: CourtTag): Sess
   })
 }
 
-/** Start matches on every free court that can be filled. Safe to call after any change. */
+/**
+ * Start matches on every free court that can be filled. Safe to call after any change.
+ * With manual start nothing starts by itself: the host sends each game to its court (startCourtById / startAllEmptyCourts).
+ */
 export function fill(input: Session): Session {
   const s = input
   if (s.endedAt) return s
+  if (s.config.manualStart) {
+    // a redraw pinned for a player who has since been put on a court is stale in this mode too
+    if (s.pinned) {
+      const busy = busyIds(s)
+      if ([...s.pinned.a, ...s.pinned.b].some((id) => busy.has(id))) s.pinned = null
+    }
+    return s
+  }
   // A pin names players who were waiting. If any of them has since been put on a court by hand (a substitute, a pull-out, a
   // court redraw), it is stale: when that game ends they would be free again, the pin would match again, and the same four
   // would be replayed ahead of people with fewer games.
@@ -152,6 +165,70 @@ export function fill(input: Session): Session {
     expireBackPrio(s)
   }
   return s
+}
+
+/**
+ * Start ONE empty court from the queue, exactly as fill() would (same game number, start time and clean-up of "play next" / "send to back" marks).
+ * Returns false when it cannot (the court is busy, or fewer people wait than a game needs). Only the start itself: the caller does the bookkeeping afterwards.
+ */
+function startOne(s: Session, court: Court, counts: ReturnType<typeof countMatches>): boolean {
+  if (court.match) return false
+  const m = proposeMatch(s, busyIds(s), counts)
+  if (!m) return false
+  court.match = { a: m.a, b: m.b, startedAt: Date.now(), streak: 0, gid: s.nextId++ }
+  clearPrio(s, [...m.a, ...m.b])
+  return true
+}
+
+/** What is left to do once a game has been started by hand: the redraw is used up, and "send to back" marks that have waited long enough expire. */
+function afterManualStart(s: Session) {
+  s.fresh = false
+  s.pinned = null
+  expireBackPrio(s)
+}
+
+/**
+ * Manual start: send the next players to ONE court. The match is the one the queue shows as next (previewQueue's first entry), so what the host saw is what starts.
+ * Returns the same session when nothing can start (not manual mode, session ended, court missing or already playing, or too few players waiting).
+ */
+export function startCourtById(s: Session, courtId: string): Session {
+  if (!s.config.manualStart || s.endedAt) return s
+  const c0 = s.courts.find((x) => x.id === courtId)
+  if (!c0 || c0.match) return s
+  const d = clone(s)
+  const court = d.courts.find((x) => x.id === courtId)!
+  if (!startOne(d, court, countMatches(d.matches))) return s
+  afterManualStart(d)
+  return d
+}
+
+/**
+ * Manual start: how many of the empty courts a "send to all" would really start right now. It runs the very same draw as startAllEmptyCourts (on a copy), so the
+ * number on the button can never disagree with what happens: a count worked out from the waiting players double-counted a Fixed team (two players, one unit) and
+ * said "all 4 empty courts" when only 2 could start.
+ */
+export function courtsReadyToStart(s: Session): number {
+  if (!s.config.manualStart || s.endedAt) return 0
+  const d = clone(s)
+  const counts = countMatches(d.matches)
+  let started = 0
+  for (const court of d.courts) if (startOne(d, court, counts)) started++
+  return started
+}
+
+/**
+ * Manual start: send players to EVERY empty court, in court order. Each court is drawn from who is still free after the ones before it, so the second court
+ * is never drawn from a list made before the first was sent. Returns the same session when no court could start.
+ */
+export function startAllEmptyCourts(s: Session): Session {
+  if (!s.config.manualStart || s.endedAt) return s
+  const d = clone(s)
+  const counts = countMatches(d.matches)
+  let started = 0
+  for (const court of d.courts) if (startOne(d, court, counts)) started++
+  if (!started) return s
+  afterManualStart(d)
+  return d
 }
 
 const MAX_TRIES = 30
@@ -208,7 +285,15 @@ export function remixCourt(s: Session, courtId: string): Session {
     if (keep) {
       const ch = proposeChallengers(d, exclude)
       if (ch && matchSig(keep, ch) !== oldSig) {
-        c.match = { a: keep, b: ch, startedAt: Date.now(), streak: old.streak, gid: d.nextId++ }
+        // Winners stay & split: each kept player keeps their OWN run. Without this the fallback in finishMatch gave every player of side A the whole
+        // streak, so a newcomer paired with the winner was credited, announced and sent off the court for a run they never had.
+        // The court's streak is the best run among the players who STAY: the longest run may have belonged to someone on the other side (who goes back to the
+        // pool), and keeping its number would announce and crown the kept players for a run that is not theirs.
+        // All the recorded runs are kept (a player sent back to the pool still has the run they built, and finishMatch reads it when they return to a court);
+        // only the court's own number is taken from the players who stay.
+        const streaks = old.streaks ? { ...old.streaks } : undefined
+        const streak = streaks ? Math.max(0, ...keep.map((id) => streaks[id] ?? 0)) : old.streak
+        c.match = { a: keep, b: ch, startedAt: Date.now(), streak, gid: d.nextId++, ...(streaks ? { streaks } : {}) }
         clearPrio(d, ch)
         break
       }
@@ -469,7 +554,9 @@ export function finishMatch(s: Session, courtId: string, r: Result): Session {
     d.matches.push(rec)
     c.match = null
     for (const p of d.players) if ([...live.a, ...live.b].includes(p.id)) p.lastPlayed = d.seq
-    if (isKing(d, c) && r.winner) {
+    // With manual start the court is emptied and the players go back to the pool: nobody "holds" a court, whatever the court is tagged (a Challenger tag added by
+    // hand would otherwise keep the winners on a court that the host is supposed to send fresh players to).
+    if (isKing(d, c) && r.winner && !d.config.manualStart) {
       const winners = r.winner === 'a' ? live.a : live.b
       if (d.config.winnersSplit && d.config.format === 'doubles') {
         // Each player keeps their own count: someone already on a run extends it, newcomers start at 1.

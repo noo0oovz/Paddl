@@ -36,6 +36,17 @@ describe('what is announced', () => {
   it('is split into sentences so each gets its own pause', () => {
     expect(sentences(courtCall('Court 1', ['Ana', 'Ben'], ['Cara', 'Dan']))).toEqual(['Court 1.', 'Ana and Ben, versus, Cara and Dan.', 'Please head to the court.'])
   })
+  // A player whose name is only emoji used to be announced as nobody: "Court 1. Ana, versus, ." The call-out must still name someone.
+  it('a player whose name is only emoji or symbols is called "a player", never nobody', () => {
+    expect(courtCall('Court 1', ['Ana', 'Ben'], ['\u{1F3D3}', 'Dan'])).toBe('Court 1. Ana and Ben, versus, a player and Dan. Please head to the court.')
+    expect(courtCall('Court 1', ['Ana'], ['\u{1F3D3}\u{1F525}'])).toBe('Court 1. Ana, versus, a player. Please head to the court.')
+    expect(upNextCall(['\u{1F3D3}'], ['Cara', '***'])).toBe('Up next. a player, versus, Cara and a player. Please get ready.')
+    expect(upNextCall(['\u{1F3D3}'], null)).toBe('Up next. a player, you are challenging the winners. Please get ready.')
+  })
+  it('the court name is never replaced by "a player"', () => {
+    expect(courtCall('\u{1F3D3}', ['Ana'], ['Ben'])).toBe('. Ana, versus, Ben. Please head to the court.')
+    expect(speakable('\u{1F3D3}')).toBe('')
+  })
 })
 
 describe('choosing the most natural voice', () => {

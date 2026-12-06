@@ -155,9 +155,44 @@ describe('merging a backup into what is on the device', () => {
     expect(m.sessions[0].endedAt).not.toBeNull()
   })
 
+  // The device copy is still being played (5 games); an older backup of the same night was taken after the host pressed End (3 games). Taking the
+  // backup would silently throw away the 2 newer games and the live night. The copy with MORE games must win whatever its ended state is.
+  it('never replaces a live session that has more games with an older, ended backup of it', () => {
+    const base = busy()
+    const older = endSession(JSON.parse(JSON.stringify(base)) as Session)
+    older.matches = older.matches.slice(0, 3)
+    const device = JSON.parse(JSON.stringify(base)) as Session
+    device.matches = device.matches.slice(0, 5)
+    expect(device.endedAt).toBeNull()
+    expect(older.endedAt).not.toBeNull()
+    const m = mergeBackup({ sessions: [device], roster: [] }, makeBackup([older], []))
+    expect(m.kept).toBe(1)
+    expect(m.updated).toBe(0)
+    expect(m.sessions[0].matches).toHaveLength(5)
+    expect(m.sessions[0].endedAt).toBeNull()
+  })
+
+  it('takes a backup that has more games even when the device copy has been ended', () => {
+    const base = busy()
+    const device = endSession(JSON.parse(JSON.stringify(base)) as Session)
+    device.matches = device.matches.slice(0, 3)
+    const further = JSON.parse(JSON.stringify(base)) as Session
+    further.matches = further.matches.slice(0, 5)
+    const m = mergeBackup({ sessions: [device], roster: [] }, makeBackup([further], []))
+    expect(m.updated).toBe(1)
+    expect(m.sessions[0].matches).toHaveLength(5)
+  })
+
   it('merges rosters by name without duplicates, keeping the device level', () => {
     const m = mergeBackup({ sessions: [], roster: [{ name: 'Ana', level: 4 }] }, makeBackup([busy()], [{ name: 'ana', level: 2 }, { name: 'Ben', level: 3 }]))
     expect(m.roster).toEqual([{ name: 'Ana', level: 4 }, { name: 'Ben', level: 3 }])
+  })
+
+  it('treats names that look the same as one regular (a composed and a decomposed accent, capitals, a hidden character)', () => {
+    const composed = 'Jos' + String.fromCodePoint(0xe9), decomposed = 'Jose' + String.fromCodePoint(0x301), hidden = 'Ana' + String.fromCodePoint(0x200b)
+    const m = mergeBackup({ sessions: [], roster: [{ name: composed, level: 4 }, { name: 'Ana', level: 3 }] }, makeBackup([busy()], [{ name: decomposed, level: 2 }, { name: hidden, level: 2 }, { name: 'ANA', level: 2 }, { name: String.fromCodePoint(0x200b), level: 5 }, { name: 'Ben', level: 3 }]))
+    expect(m.roster.map((r) => r.name)).toEqual([composed, 'Ana', 'Ben'])
+    expect(m.roster[0].level).toBe(4) // the device level wins
   })
 
   it('lists newest sessions first', () => {
@@ -180,6 +215,21 @@ describe('sessions saved by older versions of the app still load', () => {
 
   it('is accepted without gid, tags, prio, remix, challengerCourt', () => {
     expect(sessionProblem(oldStyle())).toBeNull()
+  })
+
+  // The queue reads pinned.a / pinned.b on every action. A restored file with a wrong one passed validation, then every tap threw "is not iterable" and the
+  // night could be neither played nor ended. A real pinned value (made by the engine's own redraw) must still be accepted.
+  it('a redrawn next match (pinned) is optional, must have the right shape, and a real one is accepted', () => {
+    const base = () => JSON.parse(JSON.stringify(createSession('P', { courts: 1 }, names(8)))) as Record<string, any>
+    expect(sessionProblem(base()), 'none saved').toBeNull()
+    const ok = base(); ok.pinned = null
+    expect(sessionProblem(ok), 'null').toBeNull()
+    const real = base(); real.pinned = { a: [real.players[4].id, real.players[5].id], b: [real.players[6].id, real.players[7].id], line: 'x' }
+    expect(sessionProblem(real), 'a well formed one').toBeNull()
+    for (const bad of [5, 'x', [], { a: 1, b: [], line: 'x' }, { a: [], b: 'x', line: 'x' }, { a: [1], b: [], line: 'x' }, { a: [], b: [] }, { a: [], b: [], line: 3 }]) {
+      const s = base(); s.pinned = bad
+      expect(sessionProblem(s), JSON.stringify(bad)).not.toBeNull()
+    }
   })
 
   it('a join time is optional, but a wrong one is flagged (it would show as "NaN min")', () => {

@@ -282,7 +282,8 @@ export function playerStandings(s: Session): PlayerStat[] {
   }
   for (const p of s.players) {
     const st = stats.get(p.id)!
-    const eligible = s.matches.filter((m) => p.intervals.some(([from, to]) => m.seq > from && (to === null || m.seq <= to))).length
+    // one game per id, like every other number here: a game stored twice (a restored backup) must not make a player look like they sat out more games
+    const eligible = ordered.filter((m) => p.intervals.some(([from, to]) => m.seq > from && (to === null || m.seq <= to))).length
     st.eligible = Math.max(eligible, st.played)
     st.satOut = st.eligible - st.played
     st.diff = st.pf - st.pa
@@ -304,8 +305,12 @@ export interface Summary {
   durationMs: number
   biggestWin: Match | null
   bestDuo: Duo | null
+  /** Every pair level on top (empty when none). The first one is `bestDuo`. */
+  bestDuos: Duo[]
   mostGames: PlayerStat | null
   hotStreak: PlayerStat | null
+  /** Every player level on the longest streak (at least 2), in table order. The first one is `hotStreak`. */
+  hotStreaks: PlayerStat[]
 }
 
 export function summarize(session: Session): Summary {
@@ -335,12 +340,21 @@ export function summarize(session: Session): Summary {
     }
   }
   // In Fixed teams the partners never change, so a "best duo" would just repeat the top team.
-  const bestDuo = s.config.format === 'teams' ? null :
-    [...duos.values()]
-      .filter((d) => d.wins + d.losses >= 2 && d.wins > 0)
-      .sort((x, y) => y.wins / (y.wins + y.losses) - x.wins / (x.wins + x.losses) || y.wins - x.wins)[0] ?? null
+  // Every pair level at the top is returned (bestDuos); `bestDuo` is the first of them for callers that want one. The order the games were recorded in must
+  // never decide who is named, so the pairs are listed in the table's own order of their players, not in the order they happened to appear.
+  const place = new Map(st.map((r, i) => [r.id, i]))
+  const rate = (d: Duo) => d.wins / (d.wins + d.losses)
+  const eligibleDuos = s.config.format === 'teams' ? [] : [...duos.values()].filter((d) => d.wins + d.losses >= 2 && d.wins > 0)
+  const topDuo = eligibleDuos.reduce<Duo | null>((best, d) => (!best || rate(d) > rate(best) || (rate(d) === rate(best) && d.wins > best.wins) ? d : best), null)
+  const bestDuos = topDuo ? eligibleDuos.filter((d) => rate(d) === rate(topDuo) && d.wins === topDuo.wins) : []
+  const seat = (d: Duo) => Math.min(place.get(d.ids[0]) ?? 1e9, place.get(d.ids[1]) ?? 1e9) * 1e4 + Math.max(place.get(d.ids[0]) ?? 1e9, place.get(d.ids[1]) ?? 1e9)
+  bestDuos.sort((x, y) => seat(x) - seat(y))
+  const bestDuo = bestDuos[0] ?? null
+  // `st` is already in table order, and sort is stable, so equal values stay in table order, never recording order.
   const mostGames = [...st].sort((x, y) => y.played - x.played)[0] ?? null
-  const hot = [...st].sort((x, y) => y.longestStreak - x.longestStreak)[0] ?? null
+  const topStreak = Math.max(0, ...st.map((r) => r.longestStreak))
+  const hotStreaks = topStreak >= 2 ? st.filter((r) => r.longestStreak === topStreak) : []
+  const hot = hotStreaks[0] ?? null
   const end = s.endedAt ?? Date.now()
   return {
     matches: s.matches.length,
@@ -348,8 +362,10 @@ export function summarize(session: Session): Summary {
     durationMs: Math.max(0, end - s.createdAt),
     biggestWin: biggest,
     bestDuo,
+    bestDuos,
     mostGames: mostGames && mostGames.played > 0 ? mostGames : null,
-    hotStreak: hot && hot.longestStreak >= 2 ? hot : null,
+    hotStreak: hot,
+    hotStreaks,
   }
 }
 

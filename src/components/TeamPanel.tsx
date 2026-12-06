@@ -66,7 +66,8 @@ export function ScreenTitle({ title, sub, className = '' }: { title: string; sub
         {plain && <span>{plain} </span>}
         {gold && <span className="text-[var(--title-gold)]">{gold}</span>}
       </h1>
-      {sub && <div className="mt-2 text-[13px] text-slate-500 dark:text-slate-400">{sub}</div>}
+      {/* slate-600 in the light theme: slate-500 measured 4.37:1 over the lightest part of the photo veil, just under the 4.5:1 a 13px line needs */}
+      {sub && <div className="mt-2 text-[13px] text-slate-600 dark:text-slate-400">{sub}</div>}
     </div>
   )
 }

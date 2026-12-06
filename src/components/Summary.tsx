@@ -5,7 +5,7 @@ import { nameOf, ordinal, podiumOf, standings, summarize, tieNote, tieReasons } 
 import { awards, highlightsNotInAwards, awardsByName, type Award } from '../engine/insights'
 import { isScoredSession } from '../engine/ranking'
 import { download, fileName, canShareFile, renderPng, shareImage } from '../lib/exportImage'
-import { fmtDate, fmtDuration, fmtTime, join, plural } from '../lib/util'
+import { fmtDate, fmtDuration, fmtTime, join, plural, winnerFirstScore } from '../lib/util'
 import { reopenSession } from '../engine/session'
 import { removeSession, updateActive } from '../store'
 import { placeLabels } from './Standings'
@@ -186,7 +186,7 @@ export const ShareCard = forwardRef<HTMLDivElement, { s: Session; part: Part }>(
             {(extra.length > 0 || sum.biggestWin) && (
               <div style={{ paddingTop: 18, display: 'flex', gap: 10 }}>
                 {extra.map((h) => <Fact key={h.key} label={h.label.toUpperCase()} value={h.value} sub={h.sub} />)}
-                {sum.biggestWin && <Fact label="BIGGEST WIN" value={`${sum.biggestWin.scoreA}–${sum.biggestWin.scoreB}`} sub={join((sum.biggestWin.winner === 'a' ? sum.biggestWin.a : sum.biggestWin.b).map((id) => nameOf(s, id)))} />}
+                {sum.biggestWin && <Fact label="BIGGEST WIN" value={winnerFirstScore(sum.biggestWin)} sub={join((sum.biggestWin.winner === 'a' ? sum.biggestWin.a : sum.biggestWin.b).map((id) => nameOf(s, id)))} />}
               </div>
             )}
           </>
@@ -407,7 +407,7 @@ export default function Summary({ s, onBack }: { s: Session; onBack: () => void 
           <div key={p.id}>
             <div className="mb-1.5 flex items-center justify-between">
               <div className="text-sm font-semibold">{i + 1}. {p.label}</div>
-              <button className="btn-soft !min-h-9 !px-3" onClick={() => saveOne(p.id, i + 1)} disabled={busy}><Download size={15} /> Save</button>
+              <button className="btn-soft hit !min-h-9 !px-3" onClick={() => saveOne(p.id, i + 1)} disabled={busy}><Download size={15} /> Save</button>
             </div>
             <div className="overflow-x-auto rounded-2xl border border-slate-200 shadow-sm dark:border-white/10">
               <div className="mx-auto w-fit"><ShareCard ref={(el) => { refs.current[p.id] = el }} s={s} part={p.id} /></div>

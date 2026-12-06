@@ -416,12 +416,14 @@ describe('wording that fits the format', () => {
     expect(social!.detail).not.toMatch(/partner/i)
     expect(social!.detail).toBe('faced 5 different opponents')
   })
-  it('doubles: the Social Butterfly sentence still names partners and opponents', () => {
+  it('doubles: the Social Butterfly sentence says how many different people were met, partners and opponents together', () => {
     const s = night(6, (p) => [
       g([p(1), p(2)], [p(3), p(4)], 'a'), g([p(1), p(3)], [p(5), p(6)], 'a'), g([p(1), p(4)], [p(2), p(5)], 'a'), g([p(1), p(5)], [p(3), p(6)], 'a'),
     ])
     const social = awards(s).find((a) => a.id === 'social')
-    expect(social?.detail).toMatch(/played with \d+ partners? and faced \d+ opponents?/)
+    // P1 played with 2, 3, 4 and 5 and against 3, 4, 5, 6 and 2: all five other players, whichever side they were on
+    expect(social?.winner).toBe('P1')
+    expect(social?.detail).toBe('met 5 different people (partners and opponents)')
   })
   it('a rematch of two single players says "leads", and of two pairs says "lead"', async () => {
     const { rivalryFor } = await import('./insights')
