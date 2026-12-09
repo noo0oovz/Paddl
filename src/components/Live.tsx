@@ -403,11 +403,12 @@ function CourtCard({ s, c, now, speaking, sendNext, canSend, onSend, onAnnounce,
             <Half s={s} ids={m.b} team={2} onSub={onSub} />
           </MatchTeams>
           <div className="mt-3 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
-            <button className="btn-primary !min-h-12 min-w-0 !justify-start !px-4" onClick={() => onWin('a', m.gid)} aria-label={`${join(m.a.map((id) => nameOf(s, id)))} won`}>
-              <Trophy size={18} className="shrink-0" /> <span className="truncate">{join(m.a.map((id) => nameOf(s, id)))} won</span>
+            {/* Both result buttons look the same: a solid gold one read as "this team already won". Only the trophy carries the team colour (gold Team 1, blue Team 2), like the guide bars in the panels. */}
+            <button className="btn-soft !min-h-12 min-w-0 !justify-start !px-4" data-win="a" onClick={() => onWin('a', m.gid)} aria-label={`${join(m.a.map((id) => nameOf(s, id)))} won`}>
+              <Trophy size={18} className="shrink-0 text-amber-700 dark:text-accent" aria-hidden /> <span className="truncate">{join(m.a.map((id) => nameOf(s, id)))} won</span>
             </button>
-            <button className="btn-soft !min-h-12 min-w-0 !justify-start !px-4" onClick={() => onWin('b', m.gid)} aria-label={`${join(m.b.map((id) => nameOf(s, id)))} won`}>
-              <Trophy size={18} className="shrink-0" /> <span className="truncate">{join(m.b.map((id) => nameOf(s, id)))} won</span>
+            <button className="btn-soft !min-h-12 min-w-0 !justify-start !px-4" data-win="b" onClick={() => onWin('b', m.gid)} aria-label={`${join(m.b.map((id) => nameOf(s, id)))} won`}>
+              <Trophy size={18} className="shrink-0 text-sky-700 dark:text-team2" aria-hidden /> <span className="truncate">{join(m.b.map((id) => nameOf(s, id)))} won</span>
             </button>
           </div>
           {riv && <p className="mt-3 rounded-xl bg-sky-100 px-3 py-1.5 text-center text-sm font-semibold text-sky-800 dark:bg-sky-950 dark:text-sky-300">{riv.text}</p>}
