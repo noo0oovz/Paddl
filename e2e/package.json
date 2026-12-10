@@ -1,0 +1,12 @@
+{
+  "name": "paddl-e2e",
+  "private": true,
+  "type": "module",
+  "description": "Browser checks for the built Paddl app (real Chrome through puppeteer-core). Not part of the app.",
+  "scripts": {
+    "test": "node run.mjs"
+  },
+  "dependencies": {
+    "puppeteer-core": "^26.1.0"
+  }
+}

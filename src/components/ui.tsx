@@ -57,10 +57,11 @@ export function Segmented<T extends string | number>({
 
 export function Stepper({ value, min, max, onChange, label }: { value: number; min: number; max: number; onChange: (n: number) => void; label: string }) {
   return (
+    // The buttons are 44 px in CSS pixels, not rem: w-11 is 2.75rem, which is 88 px each when the text size is set to 200%, and the row then ran past the right edge of a 320 px screen.
     <div className="flex items-center gap-2" role="group" aria-label={label}>
-      <button type="button" className="btn-soft !px-0 w-11 text-lg" disabled={value <= min} onClick={() => onChange(value - 1)} aria-label={`Fewer ${label}`}>−</button>
-      <div className="min-w-10 text-center text-xl font-semibold tabular-nums">{value}</div>
-      <button type="button" className="btn-soft !px-0 w-11 text-lg" disabled={value >= max} onClick={() => onChange(value + 1)} aria-label={`More ${label}`}>+</button>
+      <button type="button" className="btn-soft !px-0 w-[44px] shrink-0 text-lg" disabled={value <= min} onClick={() => onChange(value - 1)} aria-label={`Fewer ${label}`}>−</button>
+      <div className="min-w-[40px] text-center text-xl font-semibold tabular-nums">{value}</div>
+      <button type="button" className="btn-soft !px-0 w-[44px] shrink-0 text-lg" disabled={value >= max} onClick={() => onChange(value + 1)} aria-label={`More ${label}`}>+</button>
     </div>
   )
 }

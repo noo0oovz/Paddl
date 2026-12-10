@@ -49,6 +49,29 @@ describe('what is announced', () => {
   })
 })
 
+describe('initials and abbreviations in a name are not the end of a sentence', () => {
+  // The call is split into sentences at every full stop, so "Ana B." used to be spoken as its own sentence in the middle of a team, and "J.R." at the end of a line was followed by a second stop.
+  it('a name with full stops stays inside its team line', () => {
+    const call = courtCall('Court 1', ['Ana B.', 'Ben T.'], ['Cara D.', 'J.R.'])
+    expect(sentences(call)).toEqual(['Court 1.', 'Ana B and Ben T, versus, Cara D and J.R.', 'Please head to the court.'])
+    expect(call).not.toContain('..')
+  })
+  it('titles and single words the same', () => {
+    expect(sentences(courtCall('Court 2', ['Dr. Smith'], ['Mr. T']))).toEqual(['Court 2.', 'Dr Smith, versus, Mr T.', 'Please head to the court.'])
+    expect(sentences(upNextCall(['A.B.', 'C.D.'], ['E.F.', 'G.H.']))).toEqual(['Up next.', 'A.B and C.D, versus, E.F and G.H.', 'Please get ready.'])
+    expect(speakable('Ana!')).toBe('Ana')
+    expect(speakable('Who?')).toBe('Who')
+    expect(speakable('J.R.')).toBe('J.R')
+  })
+  it('a dot inside a word stays, so a number or a dotted handle is read as one thing and never splits the call', () => {
+    for (const n of ['3.5 Bob', 'Sam 3.5', 'john.smith', 'v1.2']) expect(speakable(n), n).toBe(n)
+    expect(sentences(courtCall('Court 1', ['Sam 3.5', 'john.smith'], ['3.5 Bob', 'Ana']))).toEqual(['Court 1.', 'Sam 3.5 and john.smith, versus, 3.5 Bob and Ana.', 'Please head to the court.'])
+  })
+  it('a name made only of stops is "a player"', () => {
+    expect(courtCall('Court 1', ['Ana'], ['...'])).toBe('Court 1. Ana, versus, a player. Please head to the court.')
+  })
+})
+
 describe('choosing the most natural voice', () => {
   it('prefers neural / natural voices over plain ones', () => {
     const list = [v('Microsoft David - English (United States)'), v('Microsoft Aria Online (Natural) - English (United States)'), v('Microsoft Zira - English (United States)')]

@@ -49,7 +49,7 @@ export default function MoreMenu({ onHelp, onHome, onData, onInstall }: { onHelp
     <div ref={ref} className="relative">
       <button ref={trigger} className="btn-soft hit !min-h-9 !px-2.5" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-label="More options" title="More"><MoreHorizontal size={18} /></button>
       {open && (
-        <div ref={panel} style={shift ? { right: `${-shift}px` } : undefined} className="paddl-in absolute right-0 z-30 mt-2 w-64 max-w-[calc(100vw-1rem)] glass-strong space-y-2 rounded-2xl p-3 shadow-2xl">
+        <div ref={panel} style={shift ? { right: `${-shift}px` } : undefined} className="paddl-in absolute right-0 z-30 mt-2 w-64 max-w-[calc(100vw-1rem)] max-h-[calc(100dvh-10rem)] overflow-y-auto overscroll-contain glass-strong space-y-2 rounded-2xl p-3 shadow-2xl">
           <div className="label !mb-1">Theme</div>
           <ThemeSwitch fill />
           <HapticsToggle />

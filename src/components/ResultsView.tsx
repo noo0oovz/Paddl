@@ -31,13 +31,14 @@ export function Podium({ rows }: { rows: PlayerStat[] }) {
   const classic = list.length === 3 && list.every((x, k) => x.place === k + 1)
   const order = classic ? [list[1], list[0], list[2]] : list
   const padOf = (place: number) => (place === 1 ? 'pt-6 pb-4' : place === 2 ? 'pt-4 pb-3' : 'pt-3 pb-3')
-  const cols = Math.min(order.length, 5)
+  // At most three side by side: five narrow columns on a phone (52 px each) cut names in the middle of a word and let the caption run into its neighbour. More than three go on a second row.
+  const cols = Math.min(order.length, 3)
   const sharing = (place: number) => list.filter((x) => x.place === place).length > 1
   /** "Champion" / "Co-champion", "2nd" / "Tied 2nd" */
   const caption = (place: number) => (place === 1 ? (sharing(1) ? 'Co-champion' : 'Champion') : sharing(place) ? `Tied ${ordinal(place)}` : ordinal(place))
   return (
     <section className="relative mt-5 text-center" aria-label="Podium">
-      <div className="grid items-end gap-2" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+      <div className="grid items-end gap-2" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }} data-podium-cols={cols}>
         {order.map(({ row: p, place }) => {
           const first = place === 1
           return (
@@ -51,7 +52,7 @@ export function Podium({ rows }: { rows: PlayerStat[] }) {
               <div className={first ? 'text-4xl drop-shadow-[0_0_14px_rgba(255,194,51,0.7)]' : 'text-3xl'}>{first ? '👑' : medal(place - 1)}</div>
               <div className={`mt-1.5 line-clamp-2 w-full px-1 font-medium leading-tight tracking-tight break-words ${first ? 'text-[17px]' : 'text-[15px]'}`}>{p.name}</div>
               <div className="mt-0.5 text-xs tabular-nums text-slate-500 dark:text-slate-400">{p.wins}W · {p.losses}L</div>
-              <div className={`mt-1 mb-2.5 text-[11px] font-medium tracking-[0.09em] uppercase ${first ? 'text-brand' : 'text-slate-500 dark:text-slate-400'}`}>{caption(place)}</div>
+              <div className={`mt-1 mb-2.5 w-full px-0.5 text-[11px] font-medium tracking-[0.09em] uppercase [overflow-wrap:anywhere] ${first ? 'text-brand' : 'text-slate-500 dark:text-slate-400'}`}>{caption(place)}</div>
               <div
                 className={`grid h-9 w-9 place-items-center rounded-full text-base font-semibold tabular-nums ${
                   first ? 'bg-accent text-accent-ink shadow-[0_6px_18px_-6px_rgba(247,198,21,0.8)]' : 'border border-[var(--glass-line)] bg-[var(--glass)] text-slate-600 dark:text-slate-300'
@@ -174,10 +175,11 @@ export function fairnessNote(s: Session): { text: string; even: boolean } | null
   const most = Math.max(...rows.map((p) => p.played))
   const least = Math.min(...rows.map((p) => p.played))
   const even = spread <= 0.1
+  const lo = Math.round(Math.min(...shares) * 100), hi = Math.round(Math.max(...shares) * 100)
   return {
     even,
     text: even
-      ? `Everyone who was there got an even share: each player played between ${Math.round(Math.min(...shares) * 100)}% and ${Math.round(Math.max(...shares) * 100)}% of the games they were present for.`
+      ? `Everyone who was there got an even share: each player played ${lo === hi ? `${lo}%` : `between ${lo}% and ${hi}%`} of the games they were present for.`
       : `Playing time was a little uneven: shares ranged from ${Math.round(Math.min(...shares) * 100)}% to ${Math.round(Math.max(...shares) * 100)}% of the games each person was present for (${least} to ${most} games).`,
   }
 }
@@ -193,7 +195,7 @@ export function ParticipationSection({ s }: { s: Session }) {
         {rows.map((r) => (
           <li key={r.id}>
             <div className="mb-1 flex items-baseline justify-between gap-2 text-sm">
-              <span className="min-w-0 truncate text-[15px] font-medium">{r.name}</span>
+              <span className="min-w-0 text-[15px] font-medium [overflow-wrap:anywhere]">{r.name}</span>
               <span className="shrink-0 text-xs text-slate-500 dark:text-slate-400">
                 <b className="text-sm text-slate-900 dark:text-white">{r.played}</b> {r.played === 1 ? 'game' : 'games'} · <b className="text-sm text-slate-900 dark:text-white">{minutes(r.playMs)}</b>
               </span>
@@ -250,8 +252,9 @@ export function Highlights({ s }: { s: Session }) {
           <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent/20 text-brand">{it.icon}</span>
           <span className="min-w-0">
             <span className="block text-[11px] font-medium tracking-[0.09em] text-slate-500 uppercase dark:text-slate-400">{it.label}</span>
-            <span className="block truncate text-[15px] font-medium">{it.value}</span>
-            <span className="block truncate text-xs text-slate-500 dark:text-slate-400">{it.sub}</span>
+            {/* wraps instead of cutting: a tied award names everyone who shares it, and an ellipsis hid all but the first name (in the saved picture too) */}
+            <span className="block text-[15px] font-medium [overflow-wrap:anywhere]">{it.value}</span>
+            <span className="block text-xs text-slate-500 [overflow-wrap:anywhere] dark:text-slate-400">{it.sub}</span>
           </span>
         </div>
       ))}

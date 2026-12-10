@@ -208,6 +208,14 @@ body::before {
 .card * {
   overflow-wrap: anywhere;
 }
+/* A few characters (the Arabic number-sign marks, for one) join the letters after them into ONE unbreakable cluster, which overflow-wrap cannot split: a 30 character name made
+   of them was 540 px wide in a 250 px chip and pushed the whole page sideways. The chip and the screen title cut such a name at their edge instead of growing. `clip` (not
+   `hidden`) so a focus ring around the chip is not cut off. */
+.chip,
+h1.title-display {
+  max-width: 100%;
+  overflow-x: clip;
+}
 
 /* Frosted glass: a translucent fill, a hairline edge, a bright top edge, and blur + saturation of what is behind. Use it on a few large surfaces
    (bars, sheets, menus, the main cards). Never on every row of a long list: that is what .card-flat is for. */

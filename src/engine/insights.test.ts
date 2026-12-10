@@ -443,7 +443,18 @@ describe('award ties are shown in full', () => {
     const iron = awards(s).find((x) => x.id === 'iron')!
     expect(iron.tied).toBe(3)
     for (const n of ['Josh & Daria', 'Stee & Kp', 'Ann & Bo']) expect(iron.winner).toContain(n)
+    // Whole teams are told apart by a dot, not by another "&": "Josh & Daria & Stee & Kp" reads as one group of four
+    expect(iron.winner.split(' · ').sort()).toEqual(['Ann & Bo', 'Josh & Daria', 'Stee & Kp'])
+    expect(iron.winner).not.toMatch(/Daria & Stee|Kp & Ann|Bo & Josh/)
     expect(iron.detail).toMatch(/^3-way tie/)
+  })
+  it('players who are not in teams are still listed as "Ana, Ben & Cara"', () => {
+    const s = createSession('t', { courts: 1 }, Array.from({ length: 10 }, (_, i) => ({ name: ['Ana', 'Ben', 'Cara', 'Dan', 'Eli', 'Fay', 'Gus', 'Hal', 'Ivy', 'Jo'][i] })))
+    const id = (n: string) => s.players.find((p) => p.name === n)!.id
+    const g = (i: number, a: string[], b: string[]) => ({ id: 'g' + i, seq: i + 1, court: 'Court 1', a: a.map(id), b: b.map(id), scoreA: 11, scoreB: 5, winner: 'a' as const, at: i, ms: 600000 })
+    s.matches = [g(0, ['Ana', 'Ben'], ['Cara', 'Dan']), g(1, ['Ana', 'Ben'], ['Cara', 'Dan'])]
+    const iron = awards(s).find((x) => x.id === 'iron')!
+    expect(iron.winner).toBe('Ana, Ben, Cara & Dan')
   })
 })
 

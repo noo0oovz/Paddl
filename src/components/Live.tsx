@@ -214,7 +214,12 @@ export default function Live({ s }: { s: Session }) {
           </div>
           <div className="flex flex-wrap items-center justify-center gap-3 text-sm">
             <span className="text-slate-500">{s.courts.length} {s.courts.length === 1 ? 'court' : 'courts'}</span>
-            <button className="btn-soft hit !min-h-10" onClick={() => { updateActive((x) => addCourt(x)); flash(manual ? 'Court added. Send players to it when you are ready.' : 'Court added. It fills from the queue straight away.') }} disabled={s.courts.length >= MAX_COURTS}>
+            <button className="btn-soft hit !min-h-10" onClick={() => {
+              // say what really happened: the new court only fills when enough players are free (it used to promise "straight away" with the line too short)
+              let filled = false
+              updateActive((x) => { const next = addCourt(x); filled = !!next.courts[next.courts.length - 1]?.match; return next })
+              flash(manual ? 'Court added. Send players to it when you are ready.' : filled ? 'Court added. It filled from the queue straight away.' : `Court added. It starts when ${need} ${s.config.format === 'teams' ? 'teams are' : 'players are'} free.`)
+            }} disabled={s.courts.length >= MAX_COURTS}>
               <Plus size={16} /> Add court
             </button>
             {manual && readyCourts >= 2 && (
@@ -230,9 +235,9 @@ export default function Live({ s }: { s: Session }) {
 
         <aside className="min-w-0 space-y-4">
           <section id="waiting-line" className="card scroll-mt-28 p-4">
-            <div className="mb-3 flex items-center justify-between">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-bold">Waiting line</h2>
-              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold dark:bg-slate-800">{waitingPlayers} waiting</span>
+              <span className="shrink-0 whitespace-nowrap rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold dark:bg-slate-800">{waitingPlayers} waiting</span>
             </div>
             {waiting.length === 0 && (
               <p className="text-sm text-slate-500 dark:text-slate-400">Everyone is on court.</p>

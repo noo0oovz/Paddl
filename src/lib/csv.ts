@@ -36,7 +36,8 @@ export function resultsCsv(s: Session): string {
   out.push(row([s.name]))
   // one game per id everywhere: the standings and summary already count a game stored twice once, so the header and the Games block must too
   const games = distinctGames(s.matches)
-  out.push(row([localIsoDate(s.createdAt), `${games.length} games`, `${s.players.length} players`]))
+  const count = (n: number, one: string) => `${n} ${n === 1 ? one : one + 's'}` // not util.ts's plural(): that file pulls in React, and this one stays free of it
+  out.push(row([localIsoDate(s.createdAt), count(games.length, 'game'), count(s.players.length, 'player')]))
   out.push('')
   out.push(row(['Standings']))
   out.push(row(['Rank', teams ? 'Team' : 'Player', 'Wins', 'Losses', 'Win %', 'Points for', 'Points against', 'Difference', 'Games', 'Minutes on court']))

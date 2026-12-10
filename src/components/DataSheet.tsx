@@ -104,17 +104,23 @@ export default function DataSheet({ onClose }: { onClose: () => void }) {
             </div>
           )}
 
-          {done && (
+          {done && done.saved && (
             <p className="mt-3 rounded-2xl border border-emerald-500/30 bg-emerald-100 px-3 py-2 text-sm font-medium text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300" role="status">
               {done.mode === 'replace'
                 ? `Done. This device now has the ${done.sessions} sessions from the backup.`
                 : `Done. ${done.added} added, ${done.updated} updated, ${done.kept} already up to date.`}
             </p>
           )}
+          {/* The device could not hold the restored sessions: they are on screen only and are gone after a reload, and what was saved before is still there. Never say Done. */}
+          {done && !done.saved && (
+            <p className="mt-3 rounded-2xl border border-red-500/40 bg-red-100 px-3 py-2 text-sm font-semibold text-red-800 dark:bg-red-950/50 dark:text-red-200" role="alert">
+              Not saved. There is not enough room on this device for the restored sessions, so they will be gone when the page is reloaded. Free some space, or save a backup file of what you need first, then try again.
+            </p>
+          )}
         </section>
 
         {/* Offered only when there really is a safety copy to go back to (the device can be too full to save one), and a failed undo says so instead of doing nothing. */}
-        {safety !== null && !reverted && (
+        {safety !== null && !reverted && !(done && !done.saved) && (
           <section className="text-sm text-slate-500 dark:text-slate-400">
             <button
               className="btn-ghost w-full"
@@ -125,7 +131,7 @@ export default function DataSheet({ onClose }: { onClose: () => void }) {
             {undoFailed && <p role="alert" className="mt-1 text-red-600 dark:text-red-400">Could not undo the restore. The copy of what was here before could not be read.</p>}
           </section>
         )}
-        {done && safety === null && !reverted && (
+        {done && done.saved && safety === null && !reverted && (
           <p className="text-sm text-amber-800 dark:text-amber-300" role="note">There was not enough room on this device to keep a copy of what was here before, so this restore cannot be undone.</p>
         )}
         {reverted && <p className="text-sm font-medium text-emerald-700 dark:text-emerald-300" role="status">Put back exactly as it was before the restore.</p>}

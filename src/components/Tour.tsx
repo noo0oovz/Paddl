@@ -45,8 +45,9 @@ export default function Tour({ onDone }: { onDone: () => void }) {
 
   return (
     <div ref={box} aria-modal="true" className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-950/75 p-4 backdrop-blur-md sm:items-center" role="dialog" aria-label="Welcome tour">
-      <div className="sheet-in glass-strong max-h-full w-full max-w-md overflow-y-auto rounded-[32px] p-6 text-center">
-        <div className="mx-auto mb-2 flex h-28 items-center justify-center text-slate-500 dark:text-slate-300">
+      <div className="sheet-in glass-strong max-h-full w-full max-w-md overflow-y-auto rounded-[32px] p-6 text-center [@media(max-height:480px)]:p-4">
+        {/* hidden on a phone held sideways: the picture took 112 px and pushed Skip and Next below the bottom of the screen */}
+        <div className="mx-auto mb-2 flex h-28 items-center justify-center text-slate-500 dark:text-slate-300 [@media(max-height:480px)]:hidden">
           {step.scene === 'logo' ? <Logo size={96} /> : <Illustration scene={step.scene} />}
         </div>
         <div className="text-3xl">{step.emoji}</div>

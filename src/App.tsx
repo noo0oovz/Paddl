@@ -46,6 +46,24 @@ export default function App() {
 
   useWakeLock(!!active && !active.endedAt)
 
+  // When the screen changes (Home, Setup, a live night, the results) the button that was tapped is gone and focus fell to the page body: a keyboard user started again from the
+  // top and a screen reader said nothing about the new screen. Focus goes to the new screen's title instead. Not on the first load (that would steal focus from the page), and not
+  // when only a tab changes.
+  const screenKind = creating ? 'setup' : active?.endedAt ? 'summary' : !active ? 'home' : 'live'
+  const screenId = screenKind + ':' + (screenKind === 'home' || screenKind === 'setup' ? '' : active?.id ?? '')
+  const lastScreen = useRef(screenId)
+  useEffect(() => {
+    if (lastScreen.current === screenId) return
+    lastScreen.current = screenId
+    const t = window.setTimeout(() => {
+      // a dialog that is open keeps its own focus
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return
+      document.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true })
+      window.scrollTo(0, 0)
+    }, 0)
+    return () => window.clearTimeout(t)
+  }, [screenId])
+
   let screen
   if (creating) screen = <Setup onCancel={() => setCreating(false)} />
   else if (active?.endedAt) screen = <Summary s={active} onBack={() => openSession(null)} />
@@ -71,6 +89,13 @@ function Shell({ s, tab, setTab, onHelp, onData, onInstall }: { s: Session; tab:
     { id: 'history', label: 'History', icon: HistoryIcon },
   ]
   const { ask, dialog } = useConfirm()
+  // Choosing another tab opens it at the top: the page keeps one scroll position, so Standings used to open half way down with its title out of sight. Not on the first show.
+  const shownTab = useRef(tab)
+  useEffect(() => {
+    if (shownTab.current === tab) return
+    shownTab.current = tab
+    window.scrollTo(0, 0)
+  }, [tab])
   function finish() {
     const n = s.matches.length
     // Games still being played when the night ends are NOT counted: ending clears every court. Say so, so the last results
@@ -155,7 +180,7 @@ function Home({ onNew, onHelp, onData, onInstall }: { onNew: () => void; onHelp:
   const past = sessions.filter((s) => s.endedAt)
   const [resume, ...otherLive] = live
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 pt-4 pb-16">
+    <main className="mx-auto w-full max-w-2xl px-4 pt-4 pb-16">
       <div className="mb-2 flex items-center justify-between">
         <div className="flex gap-2">
           <button className="btn-soft hit !min-h-10 whitespace-nowrap" onClick={onHelp} aria-label="How to use" title="How to use"><HelpCircle size={18} /> <span className="hidden min-[430px]:inline">How to use</span></button>
@@ -233,7 +258,7 @@ function Home({ onNew, onHelp, onData, onInstall }: { onNew: () => void; onHelp:
           </ol>
         </section>
       )}
-    </div>
+    </main>
   )
 }
 

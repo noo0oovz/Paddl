@@ -17,6 +17,10 @@ export function sayNames(names: string[]): string {
 export function speakable(name: string): string {
   return name
     .replace(/&/g, ' and ')
+    // A full stop (or ! or ?) that ends a word of a name is not the end of a sentence, but the call is split into sentences at every stop followed by a space: "Ana B. and Ben T."
+    // was spoken in the middle of a team as "Ana B." ... "and Ben T., versus, ...", and a name that ended the line was followed by a second stop ("J.R.."). Only a stop that
+    // could end a sentence (before a space or at the end) goes; one inside a word stays, so "3.5 Bob" is still "three point five" and "john.smith" is one word.
+    .replace(/[.!?]+(?=\s|$)/g, ' ')
     .replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '')
     .replace(/[_*#@<>[\]{}|\\/^~`=+]/g, ' ')
     .replace(/\s+/g, ' ')

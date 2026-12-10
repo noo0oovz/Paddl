@@ -42,7 +42,8 @@ export default function Setup({ onCancel }: { onCancel: () => void }) {
 
   const isTeams = cfg.format === 'teams'
   // names are compared the way the engine compares them (nameKey), so "José" typed two ways or full-width "Ａｎａ" are caught here, not only after Start
-  const taken = useMemo(() => new Set([...players.map((p) => p.name), ...pairs.flat().map((p) => p.name)].map(nameKey)), [players, pairs])
+  // Only the list that is on screen counts: in Fixed teams the players list is hidden but still held, and its names made a new team say "Ana is already on a team" with nobody visible.
+  const taken = useMemo(() => new Set((isTeams ? pairs.flat() : [...players, ...pairs.flat()]).map((p) => nameKey(p.name))), [players, pairs, isTeams])
   const MAX_PLAYERS = 80
   const [note, setNote] = useState<string | null>(null)
   const skill = cfg.mode === 'skill'
@@ -79,9 +80,20 @@ export default function Setup({ onCancel }: { onCancel: () => void }) {
     if (!isTeams || !x || !y || nameKey(x) === nameKey(y) || taken.has(nameKey(x)) || taken.has(nameKey(y))) return null
     return [x, y] as const
   })()
+  // A pair that was started but cannot be used (one box empty, the same person twice, or someone already on a team) is not counted. Start used to leave that person out with no
+  // word; now it says what is wrong and waits until the pair is finished or cleared.
+  const draftIssue = (() => {
+    if (!isTeams) return null
+    const [x, y] = pairDraft.map((n) => norm(cut(n, 30)))
+    if (!x && !y) return null
+    if (!x || !y) return 'Finish the pair (both names), or clear it.'
+    if (nameKey(x) === nameKey(y)) return 'A team needs two different people.'
+    const twice = [x, y].find((n) => taken.has(nameKey(n)))
+    return twice ? `${twice} is already on a team.` : null
+  })()
   const allPlayers = [...players, ...pendingPlayers]
   const allPairs = pendingPair ? [...pairs, [{ name: pendingPair[0], level: roster.find((r) => nameKey(r.name) === nameKey(pendingPair[0]))?.level ?? 3.5 }, { name: pendingPair[1], level: roster.find((r) => nameKey(r.name) === nameKey(pendingPair[1]))?.level ?? 3.5 }] as [NewPlayer, NewPlayer]] : pairs
-  const problem = sessionReady(cfg, allPlayers.length, allPairs.length)
+  const problem = draftIssue ?? sessionReady(cfg, allPlayers.length, allPairs.length)
 
   function addPair() {
     const [x, y] = pairDraft.map((n) => norm(cut(n, 30)))
@@ -118,7 +130,7 @@ export default function Setup({ onCancel }: { onCancel: () => void }) {
   const dupe = taken.has(nameKey(draft))
 
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 pt-4 pb-32">
+    <main className="mx-auto w-full max-w-2xl px-4 pt-4 pb-32">
       <div className="mb-2 flex items-center justify-between">
         <button className="btn-ghost -ml-3" onClick={onCancel}><ArrowLeft size={18} /> Back</button>
         <ThemeSwitch />
@@ -159,7 +171,7 @@ export default function Setup({ onCancel }: { onCancel: () => void }) {
               ))}
             </div>
           </div>
-          <div className="flex items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <div className="label !mb-0">Courts</div>
             <Stepper label="courts" value={cfg.courts} min={1} max={12} onChange={(n) => set(n < 2 ? { courts: n, challengerCourt: false } : { courts: n })} />
           </div>
@@ -227,8 +239,27 @@ export default function Setup({ onCancel }: { onCancel: () => void }) {
               <button className="btn-soft w-full" onClick={addPair} disabled={!pairDraft[0].trim() || !pairDraft[1].trim()}><Plus size={18} /> Add team</button>
               <ul className="space-y-1.5 pt-1">
                 {pairs.map(([x, y], i) => (
-                  <li key={i} className="card-flat flex items-center justify-between !rounded-2xl px-3 py-2 text-[15px] font-medium">
-                    <span>{x.name} &amp; {y.name}</span>
+                  <li key={i} className="card-flat flex items-center justify-between gap-2 !rounded-2xl px-3 py-2 text-[15px] font-medium">
+                    {skill ? (
+                      // Skill balanced rates every person, and a team's two people are two people: each gets the level choice a single player has
+                      <span className="min-w-0 flex-1 space-y-1">
+                        {([x, y] as const).map((p, k) => (
+                          <span key={k} className="flex min-w-0 items-center gap-2">
+                            <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{p.name}</span>
+                            <select
+                              aria-label={`${p.name} level`}
+                              className="select text-xs"
+                              value={p.level}
+                              onChange={(e) => setPairs((arr) => arr.map((pr, j) => (j === i ? (k === 0 ? [{ ...pr[0], level: Number(e.target.value) }, pr[1]] : [pr[0], { ...pr[1], level: Number(e.target.value) }]) as [NewPlayer, NewPlayer] : pr)))}
+                            >
+                              {LEVELS.map((l) => <option key={l} value={l}>{l.toFixed(1)}</option>)}
+                            </select>
+                          </span>
+                        ))}
+                      </span>
+                    ) : (
+                      <span className="min-w-0 [overflow-wrap:anywhere]">{x.name} &amp; {y.name}</span>
+                    )}
                     <button className="-my-1 -mr-2 grid h-11 w-11 place-items-center text-slate-500 hover:text-red-600" onClick={() => setPairs((p) => p.filter((_, j) => j !== i))} aria-label={`Remove team ${x.name} and ${y.name}`}><X size={18} /></button>
                   </li>
                 ))}
@@ -297,13 +328,14 @@ export default function Setup({ onCancel }: { onCancel: () => void }) {
       </div>
 
       <div className="fixed inset-x-0 bottom-0 z-10 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        {problem && <p role="status" className="mx-auto mb-2 max-w-2xl text-center text-xs font-semibold text-amber-800 dark:text-amber-300">{problem}</p>}
+        {/* on its own surface: it used to print straight over the cards scrolling behind it, hard to read */}
+        {problem && <p role="status" className="glass-strong mx-auto mb-2 w-fit max-w-full rounded-full px-3 py-1 text-center text-xs font-semibold text-amber-800 dark:text-amber-300">{problem}</p>}
         <div className="glass-strong mx-auto max-w-2xl !rounded-full p-1.5">
           <button className="btn-primary w-full !min-h-12 !rounded-full text-base" disabled={!!problem} onClick={start}>
             <Play size={20} /> Start session
           </button>
         </div>
       </div>
-    </div>
+    </main>
   )
 }

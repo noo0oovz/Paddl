@@ -81,7 +81,7 @@ export default function Help({ onClose, onTour, onInstall }: { onClose: () => vo
         </Topic>
 
         <Topic emoji="🏆" title="Results and sharing">
-          <p>After <b>End</b>, <b>Save images</b> makes four pictures: final standings, games played with minutes, match history, and an awards card with the podium for the group chat.</p>
+          <p>After <b>End</b>, <b>Save images</b> makes pictures for the group chat: final standings, games played with minutes and match history, plus an awards card with the podium once there are awards.</p>
         </Topic>
 
         <Topic emoji="📲" title="Add Paddl to your home screen">

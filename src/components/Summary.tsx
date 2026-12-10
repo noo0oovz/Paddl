@@ -238,8 +238,9 @@ function Fact({ label, value, sub }: { label: string; value: string; sub: string
   return (
     <div style={{ flex: 1, background: C.soft, borderRadius: 12, padding: '10px 12px', minWidth: 0 }}>
       <div style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: 1.2, color: C.mute }}>{label}</div>
-      <div style={{ fontSize: 15, fontWeight: 800, marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{value}</div>
-      <div style={{ fontSize: 12, color: C.mute, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{sub}</div>
+      {/* wraps: a tied award names everyone who shares it, and an ellipsis left the saved picture with only the first name */}
+      <div style={{ fontSize: 15, fontWeight: 800, marginTop: 2, overflowWrap: 'anywhere' }}>{value}</div>
+      <div style={{ fontSize: 12, color: C.mute, overflowWrap: 'anywhere' }}>{sub}</div>
     </div>
   )
 }
@@ -336,7 +337,7 @@ export default function Summary({ s, onBack }: { s: Session; onBack: () => void 
   const { ask, dialog } = useConfirm()
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 pt-4 pb-10">
+    <main className="mx-auto w-full max-w-3xl px-4 pt-4 pb-10">
       {dialog}
       <div className="mb-2 flex items-center justify-between">
         <button className="btn-ghost -ml-3" onClick={onBack}><ArrowLeft size={18} /> Back</button>
@@ -427,6 +428,6 @@ export default function Summary({ s, onBack }: { s: Session; onBack: () => void 
           <Trash2 size={16} /> Delete this session
         </button>
       </div>
-    </div>
+    </main>
   )
 }

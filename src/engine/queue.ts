@@ -210,11 +210,26 @@ export function proposeMatch(s: Session, exclude: Set<string>, counts = countMat
     // Debt is the median minus games, the same for everyone in one draw, so this is the same line as ordering by games.
     const cutoff = normal[r - 1].debt
     const must = normal.filter((u) => u.debt > cutoff)
-    const needed = r - must.length
+    let needed = r - must.length
+    let forced: Unit[] = []
     let tied = normal.filter((u) => u.debt <= cutoff && (widePool(s) ? u.debt >= cutoff - 1 : u.debt === cutoff))
     // Manual start: the host sends each game, so a court that finished earlier is NOT waiting for its own four to come back. Everyone owed the same number of games
     // is a candidate, and the split cost (fewest repeated partners and opponents) decides, so a night with several courts really mixes the whole pool.
     if (!widePool(s) && !s.config.manualStart) {
+      // The back-to-back limit is a rule here, not just a place in the line: among players on the same number of games, someone who has just played the limit in a row is not
+      // drawn while enough others who sat out can fill the match. As only a place in the line (one point of rank) it lost to the split cost below (a repeated partner costs 10
+      // to 40), so with the limit on a capped player still went back on ahead of a rested one in about a third of the games (11 players on 2 courts, limit 1: 699 of 1830
+      // starts; now a handful). With too few others left, ALL of the others play and the capped ones fill the rest, so a court is never left idle.
+      const limit = s.config.maxInRow ?? 0
+      if (limit > 0) {
+        const free = tied.filter((u) => u.run < limit)
+        if (free.length >= needed) tied = free
+        else if (free.length > 0) {
+          forced = free
+          needed -= free.length
+          tied = tied.filter((u) => u.run >= limit)
+        }
+      }
       // Waiting longer beats variety. Among players on the same number of games, only those who have waited at least
       // as long as the last person who would get in are eligible, so someone who has just come off court can never
       // be picked ahead of someone who was already waiting (that is what made the "on deck" match change).
@@ -230,7 +245,7 @@ export function proposeMatch(s: Session, exclude: Set<string>, counts = countMat
     }
     tied = tied.slice(0, 9)
     rankOf = (u) => (widePool(s) ? 0 : tied.indexOf(u))
-    candidates = combos(tied, needed).map((c) => [...front, ...must, ...c])
+    candidates = combos(tied, needed).map((c) => [...front, ...must, ...forced, ...c])
   }
 
   // Step 1 chooses WHO plays; step 2 chooses how to split them. In Fair Play these never mix: a wish to avoid a repeated partner

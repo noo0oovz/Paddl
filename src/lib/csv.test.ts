@@ -73,6 +73,13 @@ describe('csv: the date is the host\'s own calendar day, and a game stored twice
     // the table itself already counted one game per id: the totals must agree with the CSV
     expect(standings(doubled).reduce((n, r) => n + r.played, 0)).toBe(3 * 4)
   })
+  it('says "1 game", not "1 games", in the header line', () => {
+    let s = createSession('One', { courts: 1 }, Array.from({ length: 4 }, (_, i) => ({ name: `P${i + 1}` })))
+    s = finishMatch(s, s.courts[0].id, { winner: 'a', scoreA: null, scoreB: null })
+    expect(resultsCsv(s).split('\r\n')[1]).toMatch(/,1 game,4 players$/)
+    const none = createSession('None', { courts: 1 }, Array.from({ length: 5 }, (_, i) => ({ name: `P${i + 1}` })))
+    expect(resultsCsv(none).split('\r\n')[1]).toMatch(/,0 games,5 players$/)
+  })
   it('a player who played every game they were here for sat out none, even when a game is stored twice', () => {
     let s = createSession('Dup', { courts: 1 }, Array.from({ length: 4 }, (_, i) => ({ name: `P${i + 1}` })))
     for (let i = 0; i < 3; i++) s = finishMatch(s, s.courts[0].id, { winner: 'a', scoreA: null, scoreB: null })

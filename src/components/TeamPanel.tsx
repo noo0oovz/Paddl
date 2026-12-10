@@ -61,8 +61,9 @@ export function splitTitle(name: string): { plain: string; gold: string } {
 export function ScreenTitle({ title, sub, className = '' }: { title: string; sub?: ReactNode; className?: string }) {
   const { plain, gold } = splitTitle(title)
   return (
-    <div className={`min-w-0 pr-28 ${className}`}>
-      <h1 className="title-display text-[28px] [overflow-wrap:anywhere] text-slate-900 min-[400px]:text-[32px] dark:text-white">
+    // 7rem leaves the ball in the photo clear, but rem grows with the text size: at 200% it was 224 px of a 320 px screen and the title broke into one letter per line
+    <div className={`min-w-0 pr-[min(7rem,26vw)] ${className}`}>
+      <h1 tabIndex={-1} className="title-display outline-none text-[28px] [overflow-wrap:anywhere] text-slate-900 min-[400px]:text-[32px] dark:text-white">
         {plain && <span>{plain} </span>}
         {gold && <span className="text-[var(--title-gold)]">{gold}</span>}
       </h1>

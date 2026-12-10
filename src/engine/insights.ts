@@ -210,6 +210,8 @@ function fmtMin(ms: number): string {
 /** "Ana", "Ana & Ben", "Ana, Ben & Cara": every name, nothing hidden behind a "+2". */
 function listNames(names: string[]): string {
   if (names.length <= 1) return names[0] ?? ''
+  // Fixed teams are already written "Eli & Fay": joined with another "&" four people read as one group ("Eli & Fay & Cara & Dan"). Whole teams are separated by a dot instead.
+  if (names.some((n) => n.includes(' & '))) return names.join(' · ')
   return `${names.slice(0, -1).join(', ')} & ${names[names.length - 1]}`
 }
 

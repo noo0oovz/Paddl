@@ -8,6 +8,20 @@ export interface RosterEntry {
   level: number
 }
 
+/**
+ * The saved-players list as it is read back from this device. A hand-edited or old save can hold a level that is not a number; it went into a new session as NaN, was stored
+ * as null, and on the next reload the whole session was set aside as damaged. The person stays on the list, with the middle level.
+ */
+function cleanRoster(list: unknown[]): RosterEntry[] {
+  const out: RosterEntry[] = []
+  for (const r of list) {
+    if (typeof r !== 'object' || r === null || typeof (r as RosterEntry).name !== 'string') continue
+    const level = (r as { level?: unknown }).level
+    out.push({ ...(r as RosterEntry), level: typeof level === 'number' && Number.isFinite(level) ? level : 3.5 })
+  }
+  return out
+}
+
 interface Data {
   sessions: Session[]
   activeId: string | null
@@ -70,7 +84,7 @@ function load(): Omit<Data, 'undo' | 'saved'> {
           }
         }
         const active = typeof d.activeId === 'string' && good.some((s) => s.id === d.activeId) ? d.activeId : null
-        return { sessions: good, activeId: active, roster: Array.isArray(d.roster) ? d.roster.filter((r: unknown) => typeof r === 'object' && r !== null && typeof (r as RosterEntry).name === 'string') : [] }
+        return { sessions: good, activeId: active, roster: Array.isArray(d.roster) ? cleanRoster(d.roster) : [] }
       }
       keepUnreadable() // valid JSON, but not a Paddl save (no list of sessions)
     }
@@ -338,6 +352,8 @@ export interface RestoreReport {
   added: number
   updated: number
   kept: number
+  /** false when the device could not hold the restored sessions: they are on screen only and gone after a reload, so the sheet must not say "Done" */
+  saved: boolean
 }
 
 /**
@@ -351,12 +367,12 @@ export function restoreBackup(b: Backup, mode: 'merge' | 'replace'): RestoreRepo
   if (mode === 'replace') {
     commit({ sessions: [...b.sessions].sort((x, y) => y.createdAt - x.createdAt), roster: b.roster.slice(0, 200), activeId: null })
     markRestoreDone()
-    return { mode, sessions: b.sessions.length, added: b.sessions.length, updated: 0, kept: 0 }
+    return { mode, sessions: b.sessions.length, added: b.sessions.length, updated: 0, kept: 0, saved: data.saved === 'ok' }
   }
   const m = mergeBackup({ sessions: data.sessions, roster: data.roster }, b)
   commit({ sessions: m.sessions, roster: m.roster, activeId: null })
   markRestoreDone()
-  return { mode, sessions: m.sessions.length, added: m.added, updated: m.updated, kept: m.kept }
+  return { mode, sessions: m.sessions.length, added: m.added, updated: m.updated, kept: m.kept, saved: data.saved === 'ok' }
 }
 
 /** Remember how many changes had been made when the restore finished, so the safety copy can tell it has gone stale. */
